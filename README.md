@@ -34,8 +34,10 @@ omit it to auto-discover via UDP broadcast on the monitor's own subnet.
 
 ## Documentation
 
+- [Using with Home Assistant](docs/home-assistant.md) — install the add-on,
+  configure it, verify, and troubleshoot.
 - [Configuration](docs/configuration.md) — all options, TOML + env vars.
-- [Deployment](docs/deployment.md) — systemd and Docker.
+- [Deployment](docs/deployment.md) — systemd, Docker, and the HA OS add-on.
 - [Device & protocol](docs/device-and-protocol.md) — the M3046A quirks we
   reverse-engineered (BOOTP, UDP ports, SCADAType labels).
 

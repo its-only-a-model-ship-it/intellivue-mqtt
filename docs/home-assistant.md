@@ -1,0 +1,109 @@
+# Using with Home Assistant
+
+`intellivue-mqtt` bridges a Philips IntelliVue patient monitor (M3046A) to MQTT,
+and Home Assistant picks the data up automatically via MQTT discovery. The
+monitor appears as a single **"Philips M3046A"** device with one sensor per
+vital sign.
+
+```
+monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assistant (auto-discovery)
+```
+
+## Prerequisites
+
+1. **The monitor has an IP address.** It speaks *BOOTP, not DHCP*, so most DHCP
+   servers ignore it. Add a **"Fixed IP Address" reservation** for its MAC in
+   your DHCP server (verified on UniFi). See
+   [Device & protocol](device-and-protocol.md).
+2. **An MQTT broker** — typically the Home Assistant
+   [Mosquitto add-on](https://github.com/home-assistant/addons/tree/master/mosquitto).
+3. **The Home Assistant MQTT integration**, with **discovery enabled**
+   (it is by default).
+4. **Network reachability** — the add-on must be able to reach the monitor over
+   **UDP port 24105**. When the monitor is on a different subnet than Home
+   Assistant (the common case), the monitor's network must allow that inbound.
+
+## Install (Home Assistant OS / Supervised)
+
+1. **Add the repository:**
+   **Settings → Add-ons → Add-on Store → ⋮ (top-right) → Repositories** and add:
+
+   ```
+   https://github.com/its-only-a-model-ship-it/intellivue-mqtt
+   ```
+
+2. **Install** the **IntelliVue MQTT** add-on. The first build takes a few
+   minutes (it installs `numpy` on the device). 64-bit Home Assistant OS
+   (`aarch64`) is recommended; 32-bit (`armv7`) may fail to build `numpy`.
+
+3. **Configure** it (see below) and **Start**.
+
+## Configuration
+
+| Option | Example | Notes |
+| --- | --- | --- |
+| `mqtt_host` | `localhost` | Your MQTT broker. The add-on uses *host networking*, so `localhost:1883` reaches the Mosquitto add-on. If that fails, use the Home Assistant host's LAN IP. (`core-mosquitto` will **not** resolve from a host-networked add-on.) |
+| `mqtt_port` | `1883` | Broker port. |
+| `mqtt_username` / `mqtt_password` | *(empty)* | Only if your Mosquitto broker has a login configured. |
+| `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
+| `monitor_host` | `192.168.60.20` | Monitor IP for **direct-connect** (required when the monitor is on a different subnet). Leave empty to auto-discover via UDP broadcast (only works on the monitor's own subnet). |
+| `monitor_port` | `24105` | Monitor data port (Philips default). |
+| `log_level` | `info` | `debug` for verbose logs. |
+
+### For the Mosquitto add-on specifically
+
+The official Mosquitto add-on exposes its broker on the host's port 1883. Because
+`intellivue-mqtt` runs with host networking, point it at `localhost` (or the HA
+host IP), **not** `core-mosquitto`. If your Mosquitto add-on has **Logins**
+configured, set `mqtt_username` / `mqtt_password` to match.
+
+## Verify it's working
+
+1. In the add-on **Log** tab, a healthy start prints:
+
+   ```
+   monitor associated (M3046)
+   ```
+
+2. In **Settings → Devices & Services → MQTT**, a **"Philips M3046A"** device
+   appears with its sensors.
+
+3. The **Logbook/Entities** show live values. `temperature` should read a real
+   value (~22 °C); the others stay `unknown` until the relevant sensor is
+   connected (ECG leads, SpO₂ clip, NBP cuff).
+
+## Sensors
+
+| Entity | Meaning | Unit |
+| --- | --- | --- |
+| `heart_rate` | Heart rate (ECG) | bpm |
+| `respiration_rate` | Respiration rate | rpm |
+| `temperature` | Temperature | °C |
+| `nbp_systolic` / `nbp_diastolic` / `nbp_mean` | Non-invasive blood pressure | mmHg |
+| `spo2` | SpO₂ saturation | % |
+| `pulse_rate` | Pulse rate (from SpO₂) | bpm |
+
+Any other signal the monitor reports appears under its own entity (unknown
+`SCADAType` codes are slugged automatically). The device shows **unavailable**
+in Home Assistant when the add-on stops (via an MQTT Last Will).
+
+## Troubleshooting
+
+| Log message | Cause | Fix |
+| --- | --- | --- |
+| `MQTT broker unreachable` | Wrong `mqtt_host` | Try `localhost`, then the HA host LAN IP. Check Mosquitto is running. |
+| `monitor stream failed` / `no ConnectIndicationEvent` | Can't reach the monitor | Ensure `monitor_host` is set and the HA→monitor path allows **UDP 24105**. |
+| Sensors stay `unknown` | No patient/sensors attached | Expected — attach leads, an SpO₂ clip, or a cuff. |
+| Add-on fails to build | 32-bit OS | Use 64-bit Home Assistant OS (`aarch64`). |
+| Device doesn't appear | MQTT discovery off | Enable discovery in the MQTT integration. |
+
+## Other ways to run (not Home Assistant OS)
+
+- **Home Assistant Container / Core** — run it as a Docker container
+  (`docker-compose.yml`) or a systemd service. See
+  [Deployment](deployment.md).
+- If the bridge runs **on the monitor's subnet**, leave `monitor_host` empty
+  (broadcast discovery works there) and point `mqtt_host` at the broker.
+
+> This project is a research/automation tool — **not** a medical device. Do not
+> use it for clinical decision-making.
