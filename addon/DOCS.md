@@ -17,11 +17,12 @@ M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
 
 ## Configuration
 
-- **`mqtt_host`** — your MQTT broker. For the Mosquitto add-on, use its hostname
-  (e.g. `core-mosquitto`), or the Home Assistant host IP if Mosquitto is exposed
-  on port 1883. *Required.*
-- **`mqtt_port`** — broker port (default `1883`).
-- **`mqtt_username` / `mqtt_password`** — broker credentials (optional).
+- **`mqtt_host`** — leave it empty for the Mosquitto add-on: broker and login
+  then come from Home Assistant. Set it only for another broker.
+- **`mqtt_port`** — broker port (default `1883`). For the Mosquitto add-on, its
+  port on the host.
+- **`mqtt_username` / `mqtt_password`** — only for another broker, or to use a login of
+  your own with the Mosquitto add-on.
 - **`discovery_prefix`** — HA MQTT discovery prefix (default `homeassistant`).
 - **`monitor_host`** — monitor IP for direct-connect (empty = broadcast discovery).
 - **`monitor_port`** — monitor data port (default `24105`).

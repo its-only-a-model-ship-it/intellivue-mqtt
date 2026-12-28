@@ -9,14 +9,14 @@ in the background.
 For Home Assistant OS / Supervised, install it as an **add-on** from the `addon/`
 directory:
 
-1. Push this repository to GitHub and tag a release (`v0.1.0`) — the add-on
+1. Push this repository to GitHub and tag a release (`v0.1.1`) — the add-on
    Dockerfile installs the bridge from that git URL.
 2. In Home Assistant: **Settings → Apps → App Store → ⋮ → Repositories** (in
    2026.2+; older versions call it *Settings → Add-ons → Add-on Store*), add
    your repository URL, then install **IntelliVue MQTT**.
-3. Configure `mqtt_host` (e.g. `core-mosquitto` for the Mosquitto add-on) and
-   `monitor_host` (the monitor's IP — required when the monitor is on a
-   different subnet than Home Assistant).
+3. Configure `monitor_host` (the monitor's IP — required when the monitor is on
+   a different subnet than Home Assistant). The Mosquitto add-on's address and
+   login come from Home Assistant; set `mqtt_host` only for another broker.
 4. Start the add-on; the "Philips M3046A" device and its sensors appear in HA.
 
 The add-on uses host networking (`host_network: true`) to reach the monitor over

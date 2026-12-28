@@ -45,9 +45,9 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 
 | Option | Example | Notes |
 | --- | --- | --- |
-| `mqtt_host` | `localhost` | Your MQTT broker. The add-on uses *host networking*, so `localhost:1883` reaches the Mosquitto add-on. If that fails, use the Home Assistant host's LAN IP. (`core-mosquitto` will **not** resolve from a host-networked add-on.) |
-| `mqtt_port` | `1883` | Broker port. |
-| `mqtt_username` / `mqtt_password` | *(empty)* | Only if your Mosquitto broker has a login configured. |
+| `mqtt_host` | *(empty)* | Empty: the Mosquitto add-on, with the login from Home Assistant. Set it only for another broker. |
+| `mqtt_port` | `1883` | Broker port; for the Mosquitto add-on, its port on the host. |
+| `mqtt_username` / `mqtt_password` | *(empty)* | Only for another broker, or for a login of your own. |
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
 | `monitor_host` | `192.168.60.20` | Monitor IP for **direct-connect** (required when the monitor is on a different subnet). Leave empty to auto-discover via UDP broadcast (only works on the monitor's own subnet). |
 | `monitor_port` | `24105` | Monitor data port (Philips default). |
@@ -55,16 +55,20 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 
 ### For the Mosquitto add-on specifically
 
-The official Mosquitto add-on exposes its broker on the host's port 1883. Because
-`intellivue-mqtt` runs with host networking, point it at `localhost` (or the HA
-host IP), **not** `core-mosquitto`. If your Mosquitto add-on has **Logins**
-configured, set `mqtt_username` / `mqtt_password` to match.
+Nothing to configure: with `mqtt_host` empty (or `localhost`) and no
+`mqtt_username`, the add-on asks the Supervisor for Mosquitto's login and
+connects to `localhost`. It uses the host's port because it runs with host
+networking; if you changed that port in the Mosquitto add-on, set `mqtt_port`.
+A login you enter yourself takes precedence, and the one from Home Assistant is
+never sent to another broker.
 
 ## Verify it's working
 
 1. In the add-on **Log** tab, a healthy start prints:
 
    ```
+   MQTT broker and login from the Supervisor: localhost:1883
+   connected to MQTT broker localhost:1883
    monitor associated (M3046)
    ```
 
@@ -94,7 +98,9 @@ in Home Assistant when the add-on stops (via an MQTT Last Will).
 
 | Log message | Cause | Fix |
 | --- | --- | --- |
-| `MQTT broker unreachable` | Wrong `mqtt_host` | Try `localhost`, then the HA host LAN IP. Check Mosquitto is running. |
+| `no MQTT service from the Supervisor` | Mosquitto add-on missing or not running | Install or start it, then restart this add-on. |
+| `MQTT broker … unreachable` | Mosquitto not running, or wrong `mqtt_host` / `mqtt_port` | Check Mosquitto is running and its port on the host. |
+| `MQTT broker … refused the connection` | Wrong login | Clear `mqtt_username` and `mqtt_password` to use the one from Home Assistant, or correct them. |
 | `monitor stream failed` / `no ConnectIndicationEvent` | Can't reach the monitor | Ensure `monitor_host` is set and the HA→monitor path allows **UDP 24105**. |
 | Sensors stay `unknown` | No patient/sensors attached | Expected — attach leads, an SpO₂ clip, or a cuff. |
 | Add-on fails to build | 32-bit OS | Use 64-bit Home Assistant OS (`aarch64`). |

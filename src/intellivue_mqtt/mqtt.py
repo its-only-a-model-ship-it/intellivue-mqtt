@@ -51,8 +51,16 @@ class MqttPublisher:
         reason_code: Any,
         properties: Any,
     ) -> None:
-        if not reason_code.is_failure:
-            client.publish(self._availability_topic, "online", qos=1, retain=True)
+        if reason_code.is_failure:
+            log.warning(
+                "MQTT broker %s:%d refused the connection: %s (check username and password)",
+                self._host,
+                self._port,
+                reason_code,
+            )
+            return
+        log.info("connected to MQTT broker %s:%d", self._host, self._port)
+        client.publish(self._availability_topic, "online", qos=1, retain=True)
 
     def connect(self) -> None:
         self._client.loop_start()
