@@ -1,5 +1,7 @@
 # intellivue-mqtt
 
+<img src="docs/logo.svg" alt="IntelliVue MQTT" width="420">
+
 [![CI](https://github.com/its-only-a-model-ship-it/intellivue-mqtt/actions/workflows/ci.yml/badge.svg)](https://github.com/its-only-a-model-ship-it/intellivue-mqtt/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
