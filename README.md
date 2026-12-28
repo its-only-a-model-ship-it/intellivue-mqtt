@@ -42,6 +42,7 @@ omit it to auto-discover via UDP broadcast on the monitor's own subnet.
 - [Deployment](docs/deployment.md) — systemd, Docker, and the HA OS add-on.
 - [Device & protocol](docs/device-and-protocol.md) — the M3046A quirks we
   reverse-engineered (BOOTP, UDP ports, SCADAType labels).
+- [Changelog](addon/CHANGELOG.md) — what changed in each release.
 
 ## Development
 
