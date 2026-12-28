@@ -26,11 +26,14 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 ## Install (Home Assistant OS / Supervised)
 
 1. **Add the repository:**
-   **Settings → Add-ons → Add-on Store → ⋮ (top-right) → Repositories** and add:
+   **Settings → Apps → App Store → ⋮ (top-right) → Repositories** and add:
 
    ```
    https://github.com/its-only-a-model-ship-it/intellivue-mqtt
    ```
+
+   > Home Assistant **2026.2+** calls this **Apps / App Store**. Older versions
+   > call it **Settings → Add-ons → Add-on Store**.
 
 2. **Install** the **IntelliVue MQTT** add-on. The first build takes a few
    minutes (it installs `numpy` on the device). 64-bit Home Assistant OS

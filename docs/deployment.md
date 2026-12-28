@@ -11,8 +11,9 @@ directory:
 
 1. Push this repository to GitHub and tag a release (`v0.1.0`) — the add-on
    Dockerfile installs the bridge from that git URL.
-2. In Home Assistant: **Settings → Add-ons → Add-on Store → ⋮ → Repositories**,
-   add your repository URL, then install **IntelliVue MQTT**.
+2. In Home Assistant: **Settings → Apps → App Store → ⋮ → Repositories** (in
+   2026.2+; older versions call it *Settings → Add-ons → Add-on Store*), add
+   your repository URL, then install **IntelliVue MQTT**.
 3. Configure `mqtt_host` (e.g. `core-mosquitto` for the Mosquitto add-on) and
    `monitor_host` (the monitor's IP — required when the monitor is on a
    different subnet than Home Assistant).
