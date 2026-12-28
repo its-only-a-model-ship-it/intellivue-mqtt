@@ -1,0 +1,14 @@
+services:
+  intellivue-mqtt:
+    build: .
+    restart: unless-stopped
+    # Host networking is the simplest way to reach the monitor's UDP discovery
+    # broadcast and data port on the LAN.
+    network_mode: host
+    environment:
+      INTELLIVUE_MQTT_HOST: "192.168.30.10"   # your MQTT broker
+      INTELLIVUE_MQTT_PORT: "1883"
+      # Set this to connect directly to the monitor by IP (cross-subnet), or
+      # omit it to auto-discover via UDP broadcast on the monitor's subnet.
+      # INTELLIVUE_MONITOR_HOST: "192.168.60.20"
+      INTELLIVUE_LOG_LEVEL: "INFO"

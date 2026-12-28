@@ -1,0 +1,117 @@
+"""Configuration: a TOML file with environment-variable overrides.
+
+Precedence (highest first): CLI flags > environment variables > TOML file >
+built-in defaults. ``load_config`` handles the file + environment; the CLI
+layers its flags on top.
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from intellivue_mqtt.source import DEFAULT_DATA_PORT
+
+ENV_PREFIX = "INTELLIVUE_"
+
+
+@dataclass(frozen=True)
+class MqttConfig:
+    host: str = ""
+    port: int = 1883
+    username: str | None = None
+    password: str | None = None
+    discovery_prefix: str = "homeassistant"
+    availability_topic: str = "intellivue/status"
+
+
+@dataclass(frozen=True)
+class MonitorConfig:
+    host: str | None = None  # None -> broadcast discovery on the monitor's subnet
+    port: int = DEFAULT_DATA_PORT
+    bind_host: str = "0.0.0.0"
+    bind_port: int = 24005
+    timeout: float = 25.0
+    reconnect_delay: float = 5.0
+
+
+@dataclass(frozen=True)
+class Config:
+    mqtt: MqttConfig
+    monitor: MonitorConfig
+
+
+def _env(section: str, key: str) -> str | None:
+    return os.environ.get(f"{ENV_PREFIX}{section.upper()}_{key.upper()}") or None
+
+
+def _pick(env_value: str | None, file_value: Any, default: Any) -> Any:
+    if env_value is not None:
+        return env_value
+    if file_value is not None:
+        return file_value
+    return default
+
+
+def _str(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def _opt_str(value: Any) -> str | None:
+    return _str(value) or None
+
+
+def _int(value: Any) -> int:
+    return int(value)
+
+
+def _float(value: Any) -> float:
+    return float(value)
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    """Load configuration from an optional TOML file and the environment."""
+    raw: dict[str, Any] = {}
+    if path is not None:
+        with open(path, "rb") as fh:
+            raw = tomllib.load(fh)
+
+    mqtt_raw = raw.get("mqtt", {})
+    monitor_raw = raw.get("monitor", {})
+
+    mqtt = MqttConfig(
+        host=_opt_str(_pick(_env("mqtt", "host"), mqtt_raw.get("host"), "")) or "",
+        port=_int(_pick(_env("mqtt", "port"), mqtt_raw.get("port"), 1883)),
+        username=_opt_str(_pick(_env("mqtt", "username"), mqtt_raw.get("username"), None)),
+        password=_opt_str(_pick(_env("mqtt", "password"), mqtt_raw.get("password"), None)),
+        discovery_prefix=_str(
+            _pick(
+                _env("mqtt", "discovery_prefix"), mqtt_raw.get("discovery_prefix"), "homeassistant"
+            )
+        ),
+        availability_topic=_str(
+            _pick(
+                _env("mqtt", "availability_topic"),
+                mqtt_raw.get("availability_topic"),
+                "intellivue/status",
+            )
+        ),
+    )
+
+    monitor = MonitorConfig(
+        host=_opt_str(_pick(_env("monitor", "host"), monitor_raw.get("host"), None)),
+        port=_int(_pick(_env("monitor", "port"), monitor_raw.get("port"), DEFAULT_DATA_PORT)),
+        bind_host=_str(
+            _pick(_env("monitor", "bind_host"), monitor_raw.get("bind_host"), "0.0.0.0")
+        ),
+        bind_port=_int(_pick(_env("monitor", "bind_port"), monitor_raw.get("bind_port"), 24005)),
+        timeout=_float(_pick(_env("monitor", "timeout"), monitor_raw.get("timeout"), 25.0)),
+        reconnect_delay=_float(
+            _pick(_env("monitor", "reconnect_delay"), monitor_raw.get("reconnect_delay"), 5.0)
+        ),
+    )
+
+    return Config(mqtt=mqtt, monitor=monitor)

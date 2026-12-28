@@ -1,0 +1,37 @@
+# IntelliVue MQTT
+
+Bridges a **Philips IntelliVue patient monitor** (tested with the M3046A / M3 /
+M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
+"Philips M3046A" device via MQTT discovery.
+
+## Prerequisites
+
+1. The monitor must have an IP address. It speaks **BOOTP, not DHCP**, so most
+   DHCP servers ignore it — add a **"Fixed IP Address" reservation** for its
+   MAC in your DHCP server (verified working on UniFi).
+2. The add-on must be able to reach the monitor over **UDP port 24105**. When
+   the monitor is on a different subnet than Home Assistant, set
+   **`monitor_host`** to the monitor's IP (direct-connect). Leave it empty only
+   if the monitor is on the same subnet as Home Assistant (broadcast discovery).
+3. Home Assistant's **MQTT integration** with **discovery enabled** (default).
+
+## Configuration
+
+- **`mqtt_host`** — your MQTT broker. For the Mosquitto add-on, use its hostname
+  (e.g. `core-mosquitto`), or the Home Assistant host IP if Mosquitto is exposed
+  on port 1883. *Required.*
+- **`mqtt_port`** — broker port (default `1883`).
+- **`mqtt_username` / `mqtt_password`** — broker credentials (optional).
+- **`discovery_prefix`** — HA MQTT discovery prefix (default `homeassistant`).
+- **`monitor_host`** — monitor IP for direct-connect (empty = broadcast discovery).
+- **`monitor_port`** — monitor data port (default `24105`).
+- **`log_level`** — `debug`, `info`, `warning`, or `error`.
+
+The add-on uses **host networking** so it can bind UDP and reach the monitor.
+
+## Notes
+
+- This project is a research/automation tool — it is **not** a medical device
+  and must not be used for clinical decision-making.
+- 64-bit Home Assistant OS (`aarch64`) is recommended; 32-bit (`armv7`) may
+  fail to build `numpy` from source.

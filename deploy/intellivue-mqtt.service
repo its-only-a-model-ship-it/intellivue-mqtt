@@ -1,0 +1,23 @@
+[Unit]
+Description=intellivue-mqtt: Philips IntelliVue monitor -> MQTT bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as an unprivileged user; create it first:
+#   sudo useradd --system --home /opt/intellivue-mqtt --shell /usr/sbin/nologin intellivue
+User=intellivue
+# Adjust the venv path to where you installed the project.
+ExecStart=/opt/intellivue-mqtt/.venv/bin/intellivue-mqtt --config /etc/intellivue-mqtt/config.toml
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

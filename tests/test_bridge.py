@@ -1,0 +1,72 @@
+from collections.abc import Iterator
+from typing import Any
+
+from intellivue_mqtt.bridge import Bridge
+
+
+class FakePublisher:
+    def __init__(self) -> None:
+        self.states: list[tuple[str, str | float | None]] = []
+        self.discoveries: list[tuple[str, dict[str, Any]]] = []
+
+    def publish_state(self, topic: str, payload: str | float | None) -> None:
+        self.states.append((topic, payload))
+
+    def publish_discovery(self, object_id: str, config: dict[str, Any]) -> None:
+        self.discoveries.append((object_id, config))
+
+
+class FakeSource:
+    def __init__(self) -> None:
+        self.monitor: dict[str, Any] = {"system_id": "00:09:fb:0d:34:8a"}
+
+    def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
+        yield {
+            "kind": "numeric",
+            "label": "heart_rate",
+            "scada_type": "NOM_ECG_CARD_BEAT_RATE",
+            "value": 72.0,
+            "unit": "bpm ( beats per minute used e.g. for HR/PULSE )",
+            "valid": True,
+        }
+        yield {
+            "kind": "numeric",
+            "label": "heart_rate",
+            "scada_type": "NOM_ECG_CARD_BEAT_RATE",
+            "value": 73.0,
+            "unit": "bpm ( beats per minute used e.g. for HR/PULSE )",
+            "valid": True,
+        }
+
+
+def test_bridge_publishes_discovery_once_and_every_state() -> None:
+    publisher = FakePublisher()
+    Bridge(publisher).run(FakeSource())
+
+    assert len(publisher.discoveries) == 1
+    assert len(publisher.states) == 2
+    assert publisher.states[0] == ("intellivue/0009fb0d348a/heart_rate", "72.0")
+    assert publisher.states[1] == ("intellivue/0009fb0d348a/heart_rate", "73.0")
+
+    config = publisher.discoveries[0][1]
+    assert config["unit_of_measurement"] == "bpm"  # short unit, not the verbose string
+    assert config["availability_topic"] == "intellivue/status"
+    assert config["device"]["identifiers"] == ["0009fb0d348a"]
+
+
+def test_bridge_publishes_empty_state_when_invalid() -> None:
+    class InvalidSource(FakeSource):
+        def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
+            yield {
+                "kind": "numeric",
+                "label": "temperature",
+                "scada_type": "NOM_TEMP",
+                "value": None,
+                "unit": "°C ( degree-celsius )",
+                "valid": False,
+            }
+
+    publisher = FakePublisher()
+    Bridge(publisher).run(InvalidSource())
+
+    assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature", "")

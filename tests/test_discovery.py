@@ -1,0 +1,56 @@
+from intellivue_mqtt.discovery import (
+    numeric_discovery_config,
+    sanitize_identifier,
+    short_unit,
+    state_topic,
+)
+
+
+def test_sanitize_identifier() -> None:
+    assert sanitize_identifier("00:09:fb:0d:34:8a") == "0009fb0d348a"
+    assert sanitize_identifier("A B-c") == "abc"
+    assert sanitize_identifier("!!!") == "unknown"
+
+
+def test_state_topic() -> None:
+    assert state_topic("00:09:fb:0d:34:8a", "heart_rate") == ("intellivue/0009fb0d348a/heart_rate")
+
+
+def test_short_unit() -> None:
+    assert short_unit("bpm ( beats per minute used e.g. for HR/PULSE )") == "bpm"
+    assert short_unit("°C ( degree-celsius )") == "°C"
+    assert short_unit("mmHg ( mm mercury )") == "mmHg"
+    assert short_unit(None) is None
+
+
+def test_numeric_discovery_config() -> None:
+    config = numeric_discovery_config(
+        name="Heart Rate",
+        unique_id="0009fb0d348a_heart_rate",
+        state_topic="intellivue/0009fb0d348a/heart_rate",
+        unit="bpm",
+        device_name="Philips M3046A",
+        device_id="0009fb0d348a",
+    )
+    assert config["name"] == "Heart Rate"
+    assert config["unique_id"] == "0009fb0d348a_heart_rate"
+    assert config["state_topic"] == "intellivue/0009fb0d348a/heart_rate"
+    assert config["unit_of_measurement"] == "bpm"
+    assert config["device"]["identifiers"] == ["0009fb0d348a"]
+    assert config["device"]["model"] == "M3046A"
+    assert "availability_topic" not in config
+
+
+def test_numeric_discovery_config_with_availability() -> None:
+    config = numeric_discovery_config(
+        name="Heart Rate",
+        unique_id="id",
+        state_topic="topic",
+        unit="bpm",
+        device_name="Philips M3046A",
+        device_id="device",
+        availability_topic="intellivue/status",
+    )
+    assert config["availability_topic"] == "intellivue/status"
+    assert config["payload_available"] == "online"
+    assert config["payload_not_available"] == "offline"
