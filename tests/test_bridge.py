@@ -2,6 +2,8 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
+import pytest
+
 from intellivue_mqtt.bridge import Bridge
 from intellivue_mqtt.names import Names
 
@@ -52,9 +54,10 @@ def test_bridge_publishes_discovery_once_and_every_state() -> None:
     Bridge(publisher).run(FakeSource())
 
     assert len(publisher.discoveries) == 1
-    assert len(publisher.states) == 2
-    assert publisher.states[0] == ("intellivue/0009fb0d348a/heart_rate_33423", "72.0")
-    assert publisher.states[1] == ("intellivue/0009fb0d348a/heart_rate_33423", "73.0")
+    states = [state for state in publisher.states if not state[0].endswith("/attributes")]
+    assert len(states) == 2
+    assert states[0] == ("intellivue/0009fb0d348a/heart_rate_33423", "72.0")
+    assert states[1] == ("intellivue/0009fb0d348a/heart_rate_33423", "73.0")
 
     config = publisher.discoveries[0][1]
     assert config["unit_of_measurement"] == "bpm"  # short unit, not the verbose string
@@ -110,14 +113,14 @@ def test_bridge_publishes_alarms_and_their_end() -> None:
         ("patient_alarms", "no alarms"),
     ]
     attributes = [json.loads(str(p)) for t, p in states if t == "patient_alarms/attributes"]
-    assert attributes[0] == {"alarms": [low, hr], "count": 2}
-    assert attributes[1] == {"alarms": [], "count": 0}
+    which = {"monitor": None, "bed_label": None}
+    assert attributes[0] == {"alarms": [low, hr], "count": 2} | which
+    assert attributes[1] == {"alarms": [], "count": 0} | which
 
     configs = {config["name"]: config for _, config in publisher.discoveries}
     assert set(configs) == {"Alarm Status", "Patient Alarms", "Technical Alarms (INOPs)"}
     assert configs["Alarm Status"]["device_class"] == "enum"
     assert "suspended" in configs["Alarm Status"]["options"]
-    assert "json_attributes_topic" not in configs["Alarm Status"]
     topic = f"{prefix}patient_alarms/attributes"
     assert configs["Patient Alarms"]["json_attributes_topic"] == topic
 
@@ -138,7 +141,9 @@ def test_bridge_publishes_metadata() -> None:
     publisher = FakePublisher()
     Bridge(publisher).run(TemperatureSource())
     topic = "intellivue/0009fb0d348a/temperature_33562"
-    assert publisher.states == [(topic, "36.4"), (f"{topic}/attributes", '{"status": "valid"}')]
+    assert publisher.states[0] == (topic, "36.4")
+    assert publisher.states[1][0] == f"{topic}/attributes"
+    assert json.loads(str(publisher.states[1][1]))["status"] == "valid"
     config = publisher.discoveries[0][1]
     assert config["state_class"] == "measurement"
     assert config["device_class"] == "temperature"
@@ -163,7 +168,8 @@ def test_bridge_keeps_sensors_of_the_same_type_apart() -> None:
     Bridge(publisher).run(TwoProbes())
 
     prefix = "intellivue/0009fb0d348a/"
-    assert [(t.removeprefix(prefix), p) for t, p in publisher.states] == [
+    states = [(t.removeprefix(prefix), p) for t, p in publisher.states]
+    assert [state for state in states if not state[0].endswith("/attributes")] == [
         ("temperature_33562", "36.4"),
         ("temperature_33570", "22.1"),
     ] * 2
@@ -203,3 +209,27 @@ def test_monitors_are_told_apart() -> None:
     # A monitor which doesn't send its id.
     assert config(None)["device"]["name"] == "Philips M3046A"
     assert config(None)["default_entity_id"] == "sensor.philips_m3046a_heart_rate_33423"
+
+
+@pytest.mark.parametrize(
+    ("name", "tag", "bed_label", "expected"),
+    [
+        ("Bett 1", "M3-07", "ICU 4", "Bett 1"),
+        (None, "M3-07", "ICU 4", "Philips M3046A M3-07"),
+        (None, None, "ICU 4", "Philips M3046A ICU 4"),
+        (None, None, None, "Philips M3046A 0D348A"),
+    ],
+)
+def test_device_name(
+    name: str | None, tag: str | None, bed_label: str | None, expected: str
+) -> None:
+    source = FakeSource()
+    source.monitor["bed_label"] = bed_label
+    publisher = FakePublisher()
+    Bridge(publisher, device_name=name, tag=tag).run(source)
+
+    config = publisher.discoveries[0][1]
+    assert config["device"]["name"] == expected
+    assert config["default_entity_id"] == "sensor.philips_m3046a_0d348a_heart_rate_33423"
+    attributes = json.loads(str(publisher.states[1][1]))
+    assert (attributes["monitor"], attributes["bed_label"]) == (tag, bed_label)

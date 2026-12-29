@@ -56,6 +56,7 @@ if [ -f "$OPTIONS" ]; then
     export INTELLIVUE_MQTT_DISCOVERY_PREFIX="$(jq -r '.discovery_prefix // "homeassistant"' "$OPTIONS")"
     # The list wins; monitor_host is the option for one monitor, up to 0.1.5.
     export INTELLIVUE_MONITORS="$(jq -c '.monitors // []' "$OPTIONS")"
+    export INTELLIVUE_TAGS="$(jq -c '.tags // []' "$OPTIONS")"
     export INTELLIVUE_MONITOR_HOST="$(jq -r '.monitor_host // empty' "$OPTIONS")"
     export INTELLIVUE_MONITOR_PORT="$(jq -r '.monitor_port // 24105' "$OPTIONS")"
     export INTELLIVUE_NAMES_LANGUAGE="$(jq -r '.language // "en"' "$OPTIONS")"

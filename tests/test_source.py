@@ -217,3 +217,14 @@ def test_measurement_attributes(state: str | int, value: object, expected: dict)
     sample = source._numeric_sample(None, 33562, 0.0, _make_value("NOM_TEMP", state, value))
     flags = {"measuring": False, "in_alarm": False, "alarm_off": False}
     assert sample["attributes"] == {"object_number": 33562, "source": "NOM_TEMP"} | flags | expected
+
+
+def test_bed_label_is_tidied(monkeypatch: pytest.MonkeyPatch) -> None:
+    def complete(self: IntellivueClient) -> None:
+        self.keep_alive_time = 130.0
+        self.monitor = {"bed_label": "ICU  4\x00\x00"}
+
+    monkeypatch.setattr(IntellivueClient, "_complete_association", complete)
+    source = MonitorSource("udp", timeout=1.0)
+    source._complete_association()
+    assert source.monitor == {"bed_label": "ICU 4"}

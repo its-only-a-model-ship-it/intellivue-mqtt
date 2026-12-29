@@ -49,7 +49,7 @@ language = "en"
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `name` | — | Name of the device in Home Assistant; default: `Philips M3046A` and the last six digits of its MAC address |
+| `name` | — | Name of the device in Home Assistant; default: `Philips M3046A` with its [tag](#tags), its label or the end of its MAC address |
 | `host` | — (none) | Monitor IP; when set, connect directly. When omitted, auto-discover via UDP broadcast (only on the monitor's own subnet). |
 | `port` | `24105` | Monitor data port (Philips IntelliVue default) |
 | `bind_host` | `0.0.0.0` | Local UDP bind address |
@@ -76,6 +76,21 @@ host = "192.168.60.21"
 In the environment, `INTELLIVUE_MONITORS` has the list as JSON:
 `[{"name": "Bed 1", "host": "192.168.60.20"}, …]`. On the command line, repeat
 `--monitor-host`.
+
+### `[tags]`
+
+Tags by which you know the monitors, e.g. from an inventory list, by MAC address:
+
+```toml
+[tags]
+"00:09:fb:0d:34:8a" = "M3-07"
+```
+
+Unlike `name`, a tag belongs to the monitor, not to its IP address. The device in
+Home Assistant is named, in this order, by the `name` of the monitor's settings,
+the tag, the label entered at the monitor, or the end of the MAC address: "Bed 1",
+or "Philips M3046A" with one of "M3-07", "ICU 4" or "0D348A". Entity IDs always
+have the MAC address. In the environment, `INTELLIVUE_TAGS` has the table as JSON.
 
 ### `[names]`
 

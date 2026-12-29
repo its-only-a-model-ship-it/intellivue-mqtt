@@ -58,14 +58,18 @@ class Bridge:
         publisher: Publisher,
         *,
         device_name: str | None = None,
+        tag: str | None = None,
         names: Names | None = None,
     ) -> None:
         self._publisher = publisher
         self._device_name = device_name
+        self._tag = tag
+        self._bed_label: str | None = None
         self._names = names or Names()
 
     def run(self, source: Source, duration: float | None = None) -> None:
         slug = device_slug(source.monitor)
+        self._bed_label = (source.monitor or {}).get("bed_label")
         discovered: set[str] = set()
 
         for sample in source.stream(duration=duration):
@@ -74,6 +78,13 @@ class Bridge:
                 self._handle_numeric(sample, slug, discovered)
             elif kind == "alarms":
                 self._handle_alarms(sample, slug, discovered)
+
+    def _name_of_device(self, slug: str) -> str:
+        """The user's name, else the model with what identifies the monitor."""
+        if self._device_name:
+            return self._device_name
+        which = self._tag or self._bed_label or self._short_id(slug).upper()
+        return f"Philips M3046A {which}".strip()
 
     def _short_id(self, slug: str) -> str:
         """The end of the MAC address, which differs between monitors."""
@@ -100,7 +111,7 @@ class Bridge:
             payload = PAYLOAD_NONE
         unit = short_unit(sample.get("unit"))
         metadata = numeric_metadata(unit)
-        attributes = sample.get("attributes")
+        attributes = sample.get("attributes") or {}
         name = self._names.sensor(plain, sample["handle"])
         self._publish(label, name, payload, metadata, attributes, unit, slug, discovered)
 
@@ -115,7 +126,7 @@ class Bridge:
             metadata = {"device_class": "enum", "options": ALARM_STATE_OPTIONS}
             label = "alarm_state"
             name = self._names.sensor(label)
-            self._publish(label, name, state, metadata, None, None, slug, discovered)
+            self._publish(label, name, state, metadata, {}, None, slug, discovered)
         for kind in ("patient", "technical"):
             alarms = sample[kind]
             if alarms is None:
@@ -142,7 +153,7 @@ class Bridge:
         name: str,
         payload: str,
         metadata: dict[str, Any],
-        attributes: dict[str, Any] | None,
+        attributes: dict[str, Any],
         unit: str | None,
         slug: str,
         discovered: set[str],
@@ -162,15 +173,15 @@ class Bridge:
                     label=label,
                     state_topic=topic,
                     unit=unit,
-                    device_name=self._device_name
-                    or f"Philips M3046A {self._short_id(slug).upper()}".strip(),
+                    device_name=self._name_of_device(slug),
                     device_id=slug,
                     entity_prefix=f"philips_m3046a_{self._short_id(slug)}".strip("_"),
                     availability_topic=availability_topic(slug),
-                    attributes_topic=attributes_topic if attributes is not None else None,
+                    attributes_topic=attributes_topic,
                     metadata=metadata,
                 ),
             )
         self._publisher.publish_state(topic, payload)
-        if attributes is not None:
-            self._publisher.publish_state(attributes_topic, json.dumps(attributes))
+        # Both, so that it shows if the tag and the monitor's label disagree.
+        attributes = attributes | {"monitor": self._tag, "bed_label": self._bed_label}
+        self._publisher.publish_state(attributes_topic, json.dumps(attributes))

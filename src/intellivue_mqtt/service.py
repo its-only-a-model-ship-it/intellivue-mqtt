@@ -72,10 +72,13 @@ class MonitorWorker:
                     slug,
                     source.keep_alive_time,
                 )
+                if self._cfg.tags and slug not in self._cfg.tags:
+                    log.warning("no tag for the monitor with the MAC address %s", slug)
                 publisher = self._publisher_for(slug)
                 bridge = Bridge(
                     publisher,
                     device_name=monitor.name,
+                    tag=self._cfg.tags.get(slug),
                     names=self._names,
                 )
                 publisher.set_available(True)

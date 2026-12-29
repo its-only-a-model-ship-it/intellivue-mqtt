@@ -29,6 +29,10 @@ reconnect_delay = 5.0
 # name = "Bed 2"
 # host = "192.168.60.21"
 
+# Your tags for the monitors, by MAC address.
+# [tags]
+# "00:09:fb:0d:34:8a" = "M3-07"
+
 [names]
 language = "en"                # of the sensor names: en or de
 # file = "/etc/intellivue-mqtt/names.toml"  # your own names

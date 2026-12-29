@@ -188,3 +188,11 @@ def test_monitors(tmp_path: Path, supervisor: Supervisor, monkeypatch: pytest.Mo
     # The options of 0.1.5, saved by Home Assistant, go on working.
     assert hosts(monitor_host="192.0.2.3", monitor_port=24105) == [(None, "192.0.2.3")]
     assert hosts(monitors=[], monitor_host="") == [(None, None)]  # discovery
+
+
+def test_tags(tmp_path: Path, supervisor: Supervisor) -> None:
+    env, _ = run(tmp_path, supervisor)
+    assert env["INTELLIVUE_TAGS"] == "[]"
+    tags = [{"mac": "00:09:fb:0d:34:8a", "tag": "M3-07"}]
+    env, _ = run(tmp_path, supervisor, tags=tags)
+    assert json.loads(env["INTELLIVUE_TAGS"]) == tags

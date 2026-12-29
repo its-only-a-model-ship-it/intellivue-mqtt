@@ -20,6 +20,7 @@ options:
   mqtt_port: 1883
   discovery_prefix: homeassistant
   monitors: []
+  tags: []
   language: en
   log_level: info
 schema:
@@ -34,6 +35,9 @@ schema:
     - host: str
       name: str?
       port: port?
+  tags:
+    - mac: match(^([0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2}$)
+      tag: str
   monitor_host: str?
   monitor_port: port?
   language: list(en|de)

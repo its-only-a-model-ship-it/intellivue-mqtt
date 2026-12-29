@@ -84,8 +84,8 @@ def measurement_attributes(sample: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def alarm_text(text: str) -> str:
-    """Tidy an alarm text: plain asterisks, no padding or private characters."""
+def tidy_text(text: str) -> str:
+    """Tidy a text of the monitor: plain asterisks, no padding or private characters."""
     text = text.replace(ALARM_ASTERISK, "*")
     return " ".join(re.sub(r"[\x00-\x1f\ue000-\uf8ff]", " ", text).split())
 
@@ -233,6 +233,8 @@ class MonitorSource(IntellivueClient):
 
     def _complete_association(self) -> None:
         super()._complete_association()
+        if self.monitor and self.monitor.get("bed_label"):
+            self.monitor["bed_label"] = tidy_text(self.monitor["bed_label"]) or None
         # stream() sends keep-alives only between reads, so a read must not
         # block past the time the next one is due.
         self.socket.set_timeout(min(self.timeout, self.keep_alive_time / 3))
@@ -287,7 +289,7 @@ class MonitorSource(IntellivueClient):
         active: dict[str, list[dict[str, Any]]] = {"patient": [], "technical": []}
         for alarm in super()._parse_alarms(observation, timestamp):
             kind = alarm["label"].partition("_")[0]
-            text = alarm_text(str(alarm["text"] or ""))
+            text = tidy_text(str(alarm["text"] or ""))
             state = alarm_state(alarm["state"])
             active[kind].append(
                 {

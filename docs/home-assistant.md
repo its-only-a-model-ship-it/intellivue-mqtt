@@ -51,7 +51,8 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 | `mqtt_tls` | `true` | Encrypt the connection to another broker (`mqtt_port` is then usually `8883`). Not needed for the Mosquitto add-on. |
 | `mqtt_ca_cert` | `ca.crt` | Private CA of the broker, a file in Home Assistant's `/ssl` folder. |
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
-| `monitors` | see below | The monitors: `host` (IP address), and optionally `name` (of the device in Home Assistant; default `Philips M3046A` and the last six digits of its MAC address) and `port` (default `24105`). Empty: discover one monitor via UDP broadcast, which only works on its own subnet. |
+| `monitors` | see below | The monitors: `host` (IP address), and optionally `name` (of the device in Home Assistant; default: `Philips M3046A` with its tag, its label or its MAC address) and `port` (default `24105`). Empty: discover one monitor via UDP broadcast, which only works on its own subnet. |
+| `tags` | see [Configuration](configuration.md#tags) | Your tags for the monitors: `mac` and `tag`. |
 | `language` | `de` | Language of the sensor names: `en` or `de`. |
 | `names_file` | `names.toml` | Your own sensor names or another language, see [Configuration](configuration.md#names). |
 | `log_level` | `info` | `debug` for verbose logs. |
@@ -127,6 +128,9 @@ unavailable. Several monitors need their addresses, since discovery finds only
 one. The log shows the monitor's name (or address) in brackets.
 
 ### Attributes
+
+All sensors have `monitor`, your tag for the monitor, and `bed_label`, the label
+entered at the monitor (read when the bridge connects), if there are any.
 
 Readings have the attributes `status` (`valid`, or why there is no valid value,
 e.g. `unavailable`, `invalid`, `questionable`, `demo data`), `measuring`,

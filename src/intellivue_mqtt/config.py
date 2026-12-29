@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import ssl
 import tomllib
-from dataclasses import dataclass, fields, replace
+from collections import Counter
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +73,8 @@ class Config:
     mqtt: MqttConfig
     monitors: tuple[MonitorConfig, ...]
     names: NamesConfig = NamesConfig()
+    #: MAC address (twelve lower-case hex digits) -> the user's tag.
+    tags: dict[str, str] = field(default_factory=dict)
 
 
 def _env(section: str, key: str) -> str | None:
@@ -134,7 +138,7 @@ def _monitor_entry(defaults: MonitorConfig, entry: Any) -> MonitorConfig:
     """One entry of the list; ``defaults`` are the settings of ``[monitor]``."""
     if not isinstance(entry, dict):
         raise ValueError("each of the monitors must be a table")
-    if unknown := set(entry) - {field.name for field in fields(MonitorConfig)}:
+    if unknown := set(entry) - {known.name for known in fields(MonitorConfig)}:
         raise ValueError(f"unknown setting of a monitor: {', '.join(sorted(unknown))}")
     convert = {
         "port": _int,
@@ -149,6 +153,31 @@ def _monitor_entry(defaults: MonitorConfig, entry: Any) -> MonitorConfig:
         if value is not None and value != ""
     }
     return replace(defaults, **settings)
+
+
+def _tags(raw: Any) -> dict[str, str]:
+    """The table of tags: MAC address -> tag, or a list of ``mac`` and ``tag``."""
+    if isinstance(raw, dict):
+        pairs = list(raw.items())
+    elif isinstance(raw, list) and all(
+        isinstance(entry, dict) and set(entry) == {"mac", "tag"} for entry in raw
+    ):
+        pairs = [(entry["mac"], entry["tag"]) for entry in raw]
+    else:
+        raise ValueError("tags must be a table of MAC addresses, or a list of mac and tag")
+    tags: dict[str, str] = {}
+    for given, tag in pairs:
+        mac = re.sub(r"[:.-]", "", str(given).strip().lower())
+        if not re.fullmatch(r"[0-9a-f]{12}", mac):
+            raise ValueError(f"tags: {given!r} is not a MAC address")
+        if mac in tags:
+            raise ValueError(f"tags: {given} is listed twice")
+        if not _str(tag):
+            raise ValueError(f"tags: {given} has no tag")
+        tags[mac] = _str(tag)
+    if repeated := [tag for tag, count in Counter(tags.values()).items() if count > 1]:
+        raise ValueError(f"tags: {', '.join(repeated)} is given to two monitors")
+    return tags
 
 
 def load_config(path: str | Path | None = None) -> Config:
@@ -198,7 +227,9 @@ def load_config(path: str | Path | None = None) -> Config:
     )
 
     monitors = tuple(_monitor_entry(monitor, entry) for entry in _monitor_list(raw))
-    return Config(mqtt=mqtt, monitors=monitors or (monitor,), names=names)
+    tags_env = os.environ.get(f"{ENV_PREFIX}TAGS")
+    tags = _tags(json.loads(tags_env) if tags_env else raw.get("tags", {}))
+    return Config(mqtt=mqtt, monitors=monitors or (monitor,), names=names, tags=tags)
 
 
 def _check_port(name: str, port: int) -> None:

@@ -142,3 +142,32 @@ def test_monitors_from_the_command_line() -> None:
     )
     monitors = _apply_cli_overrides(load_config(), args).monitors
     assert [(monitor.host, monitor.timeout) for monitor in monitors] == [("a", 3.0), ("b", 3.0)]
+
+
+def test_tags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert load_config().tags == {}
+    path = tmp_path / "config.toml"
+    path.write_text('[tags]\n"00:09:FB:0D:34:8A" = "M3-07"\n"0009fb0d348b" = "M3-08"\n')
+    expected = {"0009fb0d348a": "M3-07", "0009fb0d348b": "M3-08"}
+    assert load_config(path).tags == expected
+    # The options of the CLI leave them alone.
+    assert _apply_cli_overrides(load_config(path), build_parser().parse_args([])).tags == expected
+    # The add-on's list.
+    monkeypatch.setenv("INTELLIVUE_TAGS", '[{"mac": "00-09-fb-0d-34-8a", "tag": "M3-09"}]')
+    assert load_config(path).tags == {"0009fb0d348a": "M3-09"}
+
+
+@pytest.mark.parametrize(
+    ("tags", "error"),
+    [
+        ('{"00:09": "a"}', "not a MAC address"),
+        ('{"0009fb0d348a": "a", "00:09:fb:0d:34:8a": "b"}', "listed twice"),
+        ('{"0009fb0d348a": "a", "0009fb0d348b": "a"}', "a is given to two monitors"),
+        ('{"0009fb0d348a": " "}', "has no tag"),
+        ('[{"mac": "0009fb0d348a"}]', "must be a table"),
+    ],
+)
+def test_invalid_tags(monkeypatch: pytest.MonkeyPatch, tags: str, error: str) -> None:
+    monkeypatch.setenv("INTELLIVUE_TAGS", tags)
+    with pytest.raises(ValueError, match=error):
+        load_config()

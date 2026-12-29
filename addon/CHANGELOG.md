@@ -27,6 +27,8 @@
   the unit conversion of Home Assistant.
 - Several monitors: `monitors` lists their addresses and names. Your
   `monitor_host` still works for one.
+- `tags` names monitors by MAC address, e.g. from an inventory list. Without a tag,
+  the label entered at the monitor is used.
 - Entity IDs contain the end of the monitor's MAC address, so that monitors can
   be told apart.
 - Sensor names in English or German (`language`), with the terms of Philips'

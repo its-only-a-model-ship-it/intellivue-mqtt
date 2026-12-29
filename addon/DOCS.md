@@ -41,6 +41,16 @@ M4) to **MQTT** for Home Assistant. Each monitor appears automatically as a
   ```
 
   Empty: discover one monitor by broadcast, on Home Assistant's own subnet.
+- **`tags`** — your tags for the monitors, by MAC address:
+
+  ```yaml
+  tags:
+    - mac: "00:09:fb:0d:34:8a"
+      tag: M3-07
+  ```
+
+  A device without a `name` is named by its tag, else by the label entered at the
+  monitor, else by the end of its MAC address.
 - **`monitor_host`** / **`monitor_port`** — for one monitor, from before 0.2.0; not
   used if `monitors` is set.
 - **`language`** — language of the sensor names, `en` or `de`. Entity IDs and

@@ -76,7 +76,7 @@ def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
         names = replace(names, language=args.language)
     if args.names_file is not None:
         names = replace(names, file=args.names_file)
-    return Config(mqtt=mqtt, monitors=monitors, names=names)
+    return replace(cfg, mqtt=mqtt, monitors=monitors, names=names)
 
 
 def _terminate(signum: int, frame: FrameType | None) -> None:
