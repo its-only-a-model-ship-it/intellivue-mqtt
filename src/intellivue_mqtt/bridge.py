@@ -6,8 +6,8 @@ from collections.abc import Iterator
 from typing import Any, Protocol
 
 from intellivue_mqtt.discovery import (
-    numeric_discovery_config,
     sanitize_identifier,
+    sensor_discovery_config,
     short_unit,
     state_topic,
 )
@@ -15,6 +15,9 @@ from intellivue_mqtt.discovery import (
 #: Home Assistant's MQTT sensor resets to "unknown" on this payload. An empty
 #: payload would be ignored, leaving the last valid reading on display.
 PAYLOAD_NONE = "None"
+
+#: Longest state Home Assistant accepts.
+MAX_STATE_LENGTH = 255
 
 
 class Source(Protocol):
@@ -52,9 +55,8 @@ class Bridge:
             kind = sample.get("kind")
             if kind == "numeric":
                 self._handle_numeric(sample, device_id, slug, discovered)
-            elif kind == "alarm":
-                text = sample.get("text") or sample.get("label") or "alarm"
-                self._publisher.publish_state(f"intellivue/{slug}/alarm", str(text))
+            elif kind == "alarms":
+                self._handle_alarms(sample, device_id, slug, discovered)
 
     def _device_id(self, source: Source) -> str:
         monitor = source.monitor or {}
@@ -67,27 +69,60 @@ class Bridge:
         slug: str,
         discovered: set[str],
     ) -> None:
-        label = str(sample["label"])
-        topic = state_topic(device_id, label)
+        if sample.get("valid") and sample.get("value") is not None:
+            payload = str(sample["value"])
+        else:
+            payload = PAYLOAD_NONE
+        unit = short_unit(sample.get("unit"))
+        self._publish(str(sample["label"]), payload, unit, device_id, slug, discovered)
 
+    def _handle_alarms(
+        self,
+        sample: dict[str, Any],
+        device_id: str,
+        slug: str,
+        discovered: set[str],
+    ) -> None:
+        state = sample["state"]
+        if state is not None:
+            self._publish("alarm_state", state, None, device_id, slug, discovered)
+        for kind in ("patient", "technical"):
+            texts = sample[kind]
+            if texts is None:
+                continue
+            if texts:
+                payload = ", ".join(texts)[:MAX_STATE_LENGTH]
+            elif kind == "patient" and state in ("suspended", "inhibited"):
+                # The monitor then withholds patient alarms: don't give the
+                # all-clear.
+                payload = state
+            else:
+                payload = "no alarms"
+            self._publish(f"{kind}_alarms", payload, None, device_id, slug, discovered)
+
+    def _publish(
+        self,
+        label: str,
+        payload: str,
+        unit: str | None,
+        device_id: str,
+        slug: str,
+        discovered: set[str],
+    ) -> None:
+        """Publish a sensor's state, announcing the sensor the first time."""
+        topic = state_topic(device_id, label)
         if label not in discovered:
             discovered.add(label)
-            object_id = f"intellivue_{slug}_{label}"
             self._publisher.publish_discovery(
-                object_id,
-                numeric_discovery_config(
+                f"intellivue_{slug}_{label}",
+                sensor_discovery_config(
                     name=label.replace("_", " ").title(),
                     unique_id=f"{slug}_{label}",
                     state_topic=topic,
-                    unit=short_unit(sample.get("unit")),
+                    unit=unit,
                     device_name=self._device_name,
                     device_id=slug,
                     availability_topic=self._availability_topic,
                 ),
             )
-
-        if sample.get("valid") and sample.get("value") is not None:
-            payload = str(sample["value"])
-        else:
-            payload = PAYLOAD_NONE
         self._publisher.publish_state(topic, payload)

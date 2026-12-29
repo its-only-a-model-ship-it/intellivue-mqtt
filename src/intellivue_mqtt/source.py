@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, Self
 
 from intellipy.client import (
@@ -27,6 +28,32 @@ CONNECT_INDICATION = b"\x00\x00\x01\x00"
 
 #: Standard IntelliVue data port when connecting directly (no discovery).
 DEFAULT_DATA_PORT = 24105
+
+
+#: ``AlertState`` bits, the most important one first.
+ALARM_STATES = (
+    ("AL_INHIBITED", 0x8000, "inhibited"),
+    ("AL_SUSPENDED", 0x4000, "suspended"),
+    ("AL_SILENCED_RESET", 0x1000, "silenced"),
+    ("AL_LATCHED", 0x2000, "latched"),
+)
+
+#: The monitor's own character for the asterisks marking an alarm's priority.
+ALARM_ASTERISK = "\ue40d"
+
+
+def alarm_state(value: str | int | None) -> str:
+    """Name an ``AlertState``, of the monitor or of one alarm: the codec gives a flag's name or the bits."""
+    for flag, bit, name in ALARM_STATES:
+        if value == flag or (isinstance(value, int) and value & bit):
+            return name
+    return "on"
+
+
+def alarm_text(text: str) -> str:
+    """Tidy an alarm text: plain asterisks, no padding or private characters."""
+    text = text.replace(ALARM_ASTERISK, "*")
+    return " ".join(re.sub(r"[\x00-\x1f\ue000-\uf8ff]", " ", text).split())
 
 
 class _LivenessSocket:
@@ -114,6 +141,7 @@ class MonitorSource(IntellivueClient):
             device=device,
             request_enumerations=request_enumerations,
         )
+        self._last_alarms: dict[Any, Any] = {}
         self.socket = _LivenessSocket(self.socket, self._stale_after, self._on_monitor_gone)
 
     def __enter__(self) -> Self:
@@ -161,6 +189,47 @@ class MonitorSource(IntellivueClient):
         sample["label"] = scada_label(scada)
         sample["scada_type"] = scada
         return sample
+
+    def _parse_alarms(
+        self, observation: dict[str, Any], timestamp: float
+    ) -> Iterator[dict[str, Any]]:
+        """Yield one ``alarms`` sample with everything the record says.
+
+        intellipy yields a sample per active alarm, so the end of an alarm goes
+        unnoticed. The record always lists all of them, and is sent about once
+        a second. ``patient`` and ``technical`` are lists of texts, or None if
+        the record doesn't have that list; ``state`` is the monitor's.
+        """
+        handle = observation.get("Handle")
+        attributes = observation.get("AttributeList")
+        if handle not in self._last_alarms or self._last_alarms[handle] != attributes:
+            self._last_alarms[handle] = attributes
+            log.debug("alarm record %s: %s", handle, attributes)
+
+        present = (attributes or {}).get("AVAType", {})
+        active: dict[str, list[str]] = {"patient": [], "technical": []}
+        for alarm in super()._parse_alarms(observation, timestamp):
+            kind = alarm["label"].partition("_")[0]
+            text = alarm_text(str(alarm["text"] or ""))
+            text = text or f"{alarm['source']} {alarm['code']}"
+            if alarm_state(alarm["state"]) == "latched":
+                # Its cause is gone, but nobody has confirmed it yet.
+                text += " (latched)"
+            active[kind].append(text)
+
+        condition = (
+            present.get("NOM_ATTR_DEV_AL_COND", {})
+            .get("AttributeValue", {})
+            .get("DeviceAlertCondition")
+        )
+        yield {
+            "kind": "alarms",
+            "patient": active["patient"] if "NOM_ATTR_AL_MON_P_AL_LIST" in present else None,
+            "technical": active["technical"] if "NOM_ATTR_AL_MON_T_AL_LIST" in present else None,
+            "state": alarm_state(condition["device_alert_state"].get("AlertState"))
+            if condition
+            else None,
+        }
 
     def associate_direct(self, host: str, port: int = DEFAULT_DATA_PORT) -> bool:
         """Associate with a monitor at a known address, without discovery.

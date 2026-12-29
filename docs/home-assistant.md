@@ -89,6 +89,9 @@ never sent to another broker.
 | `nbp_systolic` / `nbp_diastolic` / `nbp_mean` | Non-invasive blood pressure | mmHg |
 | `spo2` | SpO₂ saturation | % |
 | `pulse_rate` | Pulse rate (from SpO₂) | bpm |
+| `patient_alarms` | All active patient alarms, or `no alarms`; `suspended` / `inhibited` while the monitor withholds them. `(latched)`: the cause is gone, but the alarm wasn't confirmed at the monitor yet | |
+| `technical_alarms` | All active technical alarms (e.g. leads off), or `no alarms` | |
+| `alarm_state` | `on`, `suspended` (alarms switched off at the monitor), `inhibited`, `silenced` (alarms confirmed at the monitor) or `latched` | |
 
 Any other signal the monitor reports appears under its own entity (unknown
 `SCADAType` codes are slugged automatically). A sensor

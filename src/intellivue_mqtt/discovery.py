@@ -28,7 +28,7 @@ def short_unit(unit: str | int | None) -> str | None:
     return unit.split(" (", 1)[0].strip() or None
 
 
-def numeric_discovery_config(
+def sensor_discovery_config(
     *,
     name: str,
     unique_id: str,
@@ -38,7 +38,7 @@ def numeric_discovery_config(
     device_id: str,
     availability_topic: str | None = None,
 ) -> dict[str, Any]:
-    """Home Assistant sensor discovery payload for one numeric value."""
+    """Home Assistant sensor discovery payload for one sensor."""
     config: dict[str, Any] = {
         "name": name,
         "unique_id": unique_id,

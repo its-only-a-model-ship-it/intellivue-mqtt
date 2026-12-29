@@ -1,6 +1,6 @@
 from intellivue_mqtt.discovery import (
-    numeric_discovery_config,
     sanitize_identifier,
+    sensor_discovery_config,
     short_unit,
     state_topic,
 )
@@ -24,8 +24,8 @@ def test_short_unit() -> None:
     assert short_unit(0xFEDC) is None  # unknown to the codec
 
 
-def test_numeric_discovery_config() -> None:
-    config = numeric_discovery_config(
+def test_sensor_discovery_config() -> None:
+    config = sensor_discovery_config(
         name="Heart Rate",
         unique_id="0009fb0d348a_heart_rate",
         state_topic="intellivue/0009fb0d348a/heart_rate",
@@ -42,8 +42,8 @@ def test_numeric_discovery_config() -> None:
     assert "availability_topic" not in config
 
 
-def test_numeric_discovery_config_with_availability() -> None:
-    config = numeric_discovery_config(
+def test_sensor_discovery_config_with_availability() -> None:
+    config = sensor_discovery_config(
         name="Heart Rate",
         unique_id="id",
         state_topic="topic",

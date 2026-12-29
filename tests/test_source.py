@@ -1,9 +1,10 @@
+import logging
 import time
 
 import pytest
 from intellipy.client import IntellivueClient
 
-from intellivue_mqtt.source import MonitorSource, _LivenessSocket
+from intellivue_mqtt.source import MonitorSource, _LivenessSocket, alarm_state
 
 
 def _make_value(scada: str, state: int, value: object) -> dict:
@@ -112,3 +113,80 @@ def test_reads_do_not_block_past_the_keep_alive(monkeypatch: pytest.MonkeyPatch)
     source = MonitorSource("udp", timeout=25.0)
     source._complete_association()
     assert source.socket.timeout == pytest.approx(10 / 3)
+
+
+def _alarm_entry(source: str, code: str, text: str, state: str | int = 0) -> dict:
+    return {
+        "DevAlarmEntry": {
+            "al_source": source,
+            "al_code": code,
+            "AlertState": state,
+            "StrAlMonInfo": {"AlertFlags": 30720, "String": {"length": 38, "value": text}},
+        }
+    }
+
+
+def _alarm_record(state: str | int, patient: list[dict], technical: list[dict]) -> dict:
+    """An alarm record, reduced from those captured from an M3046A."""
+
+    def alarm_list(entries: list[dict]) -> dict:
+        named = {f"DevAlarmEntry_{i}": entry for i, entry in enumerate(entries)}
+        alarms = {"count": len(entries), "length": 68, **named}
+        return {"length": 72, "AttributeValue": {"DevAlarmList": alarms}}
+
+    condition = {"device_alert_state": {"AlertState": state}, "al_stat_chg_cnt": 771}
+    attributes = {
+        "NOM_ATTR_DEV_AL_COND": {"AttributeValue": {"DeviceAlertCondition": condition}},
+        "NOM_ATTR_AL_MON_P_AL_LIST": alarm_list(patient),
+        "NOM_ATTR_AL_MON_T_AL_LIST": alarm_list(technical),
+    }
+    return {"Handle": 33629, "AttributeList": {"count": 5, "length": 248, "AVAType": attributes}}
+
+
+T1_LOW = _alarm_entry("NOM_TEMP", "NOM_EVT_LO", "\ue40d\ue40d T1     NIEDRIG")
+RESP_OFF = _alarm_entry("NOM_RESP", "NOM_EVT_LEADS_OFF", "Resp  ELKTRODEN AB")
+ECG_OFF = _alarm_entry("NOM_ECG_ELEC_POTL", "NOM_EVT_LEADS_OFF", "EKG   ELKTRODEN AB")
+
+
+def test_alarms(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG, logger="intellivue_mqtt")
+    source = MonitorSource("udp", timeout=1.0)
+    technical = ["Resp ELKTRODEN AB", "EKG ELKTRODEN AB"]
+
+    active = _alarm_record(0, [T1_LOW], [RESP_OFF, ECG_OFF])
+    for _ in range(2):
+        assert list(source._parse_alarms(active, 0.0)) == [
+            {"kind": "alarms", "patient": ["** T1 NIEDRIG"], "technical": technical, "state": "on"}
+        ]
+    # The button "alarms off" was pressed.
+    suspended = _alarm_record("AL_SUSPENDED", [], [RESP_OFF, ECG_OFF])
+    assert list(source._parse_alarms(suspended, 0.0)) == [
+        {"kind": "alarms", "patient": [], "technical": technical, "state": "suspended"}
+    ]
+    assert len(caplog.records) == 2  # logged on change only
+
+
+def test_alarm_latched_until_confirmed() -> None:
+    source = MonitorSource("udp", timeout=1.0)
+    t1_latched = _alarm_entry("NOM_TEMP", "NOM_EVT_LO", "\ue40d\ue40d T1     NIEDRIG", "AL_LATCHED")
+    [sample] = source._parse_alarms(_alarm_record(0, [t1_latched], []), 0.0)
+    assert sample["patient"] == ["** T1 NIEDRIG (latched)"]
+    assert sample["state"] == "on"
+    # The button "confirm alarms" was pressed.
+    [sample] = source._parse_alarms(_alarm_record("AL_SILENCED_RESET", [], []), 0.0)
+    assert sample["patient"] == []
+    assert sample["state"] == "silenced"
+
+
+def test_alarms_incomplete_record() -> None:
+    source = MonitorSource("udp", timeout=1.0)
+    observation = {"Handle": 1, "AttributeList": {"count": 0, "length": 0}}
+    assert list(source._parse_alarms(observation, 0.0)) == [
+        {"kind": "alarms", "patient": None, "technical": None, "state": None}
+    ]
+
+
+def test_alarm_state() -> None:
+    assert alarm_state(0) == "on"
+    assert alarm_state("AL_INHIBITED") == "inhibited"
+    assert alarm_state(0x6000) == "suspended"  # and latched

@@ -70,3 +70,27 @@ def test_bridge_resets_state_when_invalid() -> None:
     Bridge(publisher).run(InvalidSource())
 
     assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature", "None")
+
+
+def test_bridge_publishes_alarms_and_their_end() -> None:
+    class AlarmSource(FakeSource):
+        def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
+            yield {"kind": "alarms", "patient": ["** T1 LOW", "HR"], "technical": [], "state": "on"}
+            yield {"kind": "alarms", "patient": [], "technical": ["ECG"], "state": "suspended"}
+            yield {"kind": "alarms", "patient": [], "technical": None, "state": "on"}
+
+    publisher = FakePublisher()
+    Bridge(publisher).run(AlarmSource())
+
+    prefix = "intellivue/0009fb0d348a/"
+    assert [(t.removeprefix(prefix), p) for t, p in publisher.states] == [
+        ("alarm_state", "on"),
+        ("patient_alarms", "** T1 LOW, HR"),
+        ("technical_alarms", "no alarms"),
+        ("alarm_state", "suspended"),
+        ("patient_alarms", "suspended"),  # withheld, not the all-clear
+        ("technical_alarms", "ECG"),
+        ("alarm_state", "on"),
+        ("patient_alarms", "no alarms"),
+    ]
+    assert len(publisher.discoveries) == 3

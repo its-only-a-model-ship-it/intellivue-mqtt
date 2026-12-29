@@ -10,6 +10,10 @@
   while the monitor is connected.
 - Stopping the add-on ends the session with the monitor properly, instead of
   being killed after 10 s.
+- Alarms appear in Home Assistant: `patient_alarms` and `technical_alarms` list
+  all active alarms and clear when they end, `alarm_state` tells whether alarms
+  are switched off at the monitor. They replace the topic `alarm`, which held
+  one alarm only and was never cleared.
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
 - A monitor switched off and on again on the bridge's own subnet is noticed.
