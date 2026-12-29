@@ -12,12 +12,22 @@ User=intellivue
 ExecStart=/opt/intellivue-mqtt/.venv/bin/intellivue-mqtt --config /etc/intellivue-mqtt/config.toml
 Restart=on-failure
 RestartSec=5
+# Exit status 2: the configuration is invalid, a restart won't help.
+RestartPreventExitStatus=2
 Environment=PYTHONUNBUFFERED=1
 # Hardening
 NoNewPrivileges=true
 PrivateTmp=true
-ProtectSystem=full
+ProtectSystem=strict
 ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
 
 [Install]
 WantedBy=multi-user.target

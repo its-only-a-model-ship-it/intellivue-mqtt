@@ -30,9 +30,10 @@ UDP. See `addon/DOCS.md` for the full option reference.
    sudo mkdir -p /opt/intellivue-mqtt /etc/intellivue-mqtt
    sudo python3 -m venv /opt/intellivue-mqtt/.venv
    sudo /opt/intellivue-mqtt/.venv/bin/pip install .
-   sudo cp deploy/intellivue-mqtt.toml /etc/intellivue-mqtt/config.toml
    sudo useradd --system --home /opt/intellivue-mqtt --shell /usr/sbin/nologin intellivue
    sudo chown -R intellivue:intellivue /opt/intellivue-mqtt
+   # holds the broker's password: readable by root and the service only
+   sudo install -m 640 -g intellivue deploy/intellivue-mqtt.toml /etc/intellivue-mqtt/config.toml
    ```
 
 2. Install and enable the unit:
