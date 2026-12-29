@@ -12,6 +12,10 @@ from intellivue_mqtt.discovery import (
     state_topic,
 )
 
+#: Home Assistant's MQTT sensor resets to "unknown" on this payload. An empty
+#: payload would be ignored, leaving the last valid reading on display.
+PAYLOAD_NONE = "None"
+
 
 class Source(Protocol):
     monitor: dict[str, Any] | None
@@ -83,7 +87,7 @@ class Bridge:
             )
 
         if sample.get("valid") and sample.get("value") is not None:
-            payload: str | None = str(sample["value"])
+            payload = str(sample["value"])
         else:
-            payload = ""
+            payload = PAYLOAD_NONE
         self._publisher.publish_state(topic, payload)

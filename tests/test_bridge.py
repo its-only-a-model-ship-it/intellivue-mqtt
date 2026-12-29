@@ -54,7 +54,7 @@ def test_bridge_publishes_discovery_once_and_every_state() -> None:
     assert config["device"]["identifiers"] == ["0009fb0d348a"]
 
 
-def test_bridge_publishes_empty_state_when_invalid() -> None:
+def test_bridge_resets_state_when_invalid() -> None:
     class InvalidSource(FakeSource):
         def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
             yield {
@@ -69,4 +69,4 @@ def test_bridge_publishes_empty_state_when_invalid() -> None:
     publisher = FakePublisher()
     Bridge(publisher).run(InvalidSource())
 
-    assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature", "")
+    assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature", "None")

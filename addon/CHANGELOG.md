@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A sensor without a valid reading (e.g. a lead that came off) becomes
+  `unknown`. Home Assistant kept showing the last valid value before.
+  Other MQTT consumers: the payload is now `None`, not empty.
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
 
