@@ -150,6 +150,24 @@ automations:
 
 Over MQTT the attributes are JSON on `<topic of the sensor>/attributes`.
 
+## Dashboard
+
+[`dashboard.yaml.jinja`](dashboard.yaml.jinja) makes a dashboard for one monitor:
+its alarms, and the current values and last 6 hours of every reading, grouped by
+vital sign. It needs no custom cards. It is a template because the entity IDs of
+the readings end with object numbers, which it looks up in your Home Assistant.
+
+1. Open **Developer tools → Template**, replace the content of the editor with
+   the file, and set `monitor` near the top to the start of your monitor's entity
+   IDs, e.g. `sensor.philips_m3046a_0d348a`.
+2. Copy the result.
+3. **Settings → Dashboards → Add dashboard → New dashboard from scratch**, open
+   it, then **Edit (pencil) → ⋮ → Raw configuration editor**: replace everything
+   with the result and save.
+
+Do it again if the monitor gets a sensor it didn't have before: the result lists
+the readings which Home Assistant knew at that time.
+
 ## Troubleshooting
 
 | Log message | Cause | Fix |

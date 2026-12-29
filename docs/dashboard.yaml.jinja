@@ -1,0 +1,119 @@
+{#- Home Assistant dashboard for one monitor, see "Dashboard" in home-assistant.md.
+
+    Paste this into Developer tools > Template and copy the result into the
+    raw configuration editor of a new dashboard. The template looks up the
+    readings, since their entity ids end with the monitor's object numbers.
+
+    Set this to the common start of the monitor's entity ids: -#}
+{%- set monitor = 'sensor.philips_m3046a_0d348a' -%}
+
+{%- set ids = states.sensor | map(attribute='entity_id')
+              | select('match', monitor ~ '_') | sort | list -%}
+{%- set readings = ids | select('search', '_[0-9]+$') | list -%}
+{%- set device = device_id(ids | first) if ids else none -%}
+{%- set device_name = (device_attr(device, 'name_by_user') or device_attr(device, 'name') or '')
+                      if device else '' -%}
+
+{#- Title, icon, sensors; a reading belongs to the first group which matches. -#}
+{%- set groups = [
+  ('Heart and pulse', 'mdi:heart-pulse', '(heart_rate|pulse_rate|nbp_pulse_rate)'),
+  ('Oxygen', 'mdi:water-percent', '(spo2|perfusion_index)'),
+  ('Blood pressure', 'mdi:gauge', '(nbp|abp|art)_'),
+  ('Respiration', 'mdi:lungs', '(respiration_rate|etco2|insp_co2)'),
+  ('Temperature', 'mdi:thermometer', 'temperature_'),
+  ('Other readings', 'mdi:chart-line', ''),
+] -%}
+
+{#- The sensor's name without the device's, and without the object number
+    unless there are several sensors of this kind. -#}
+{%- macro label(id) -%}
+{%- set name = (state_attr(id, 'friendly_name') or id) | replace(device_name ~ ' ', '', 1) -%}
+{%- set kind = id | regex_replace('_[0-9]+$', '') -%}
+{%- if readings | select('match', kind ~ '_[0-9]+$') | list | count == 1 -%}
+{%- set name = name | regex_replace(' [0-9]+$', '') -%}
+{%- endif -%}
+{{ name | to_json }}
+{%- endmacro -%}
+
+{%- if not ids -%}
+# No entity starts with {{ monitor }}_: correct "monitor" at the top.
+{%- else -%}
+title: Patient monitor
+views:
+  - title: Patient monitor
+    path: monitor
+    icon: mdi:monitor-heart-rate
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Alarms
+            icon: mdi:bell
+{%- if monitor ~ '_alarm_state' in ids %}
+          - type: tile
+            entity: {{ monitor }}_alarm_state
+            name: {{ label(monitor ~ '_alarm_state') }}
+            grid_options:
+              columns: full
+{%- endif %}
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              {{ "{%- set monitor = '" ~ monitor ~ "' %}" }}
+{%- raw %}
+              {%- set level = {'high': 'error', 'medium': 'warning', 'low': 'info'} %}
+              {%- for kind, title in [('patient', 'Patient'), ('technical', 'Technical')] %}
+              {%- set id = monitor ~ '_' ~ kind ~ '_alarms' %}
+
+              **{{ title }}**
+
+              {% if states(id) in ['unavailable', 'unknown'] -%}
+              <ha-alert alert-type="warning">No data from the monitor</ha-alert>
+              {%- else -%}
+              {%- if states(id) in ['suspended', 'inhibited'] -%}
+              <ha-alert alert-type="warning">Alarms are {{ states(id) }} at the monitor</ha-alert>
+              {%- elif not state_attr(id, 'alarms') -%}
+              No alarms
+              {%- endif -%}
+              {%- for alarm in state_attr(id, 'alarms') or [] %}
+              <ha-alert alert-type="{{ level.get(alarm.priority, 'warning') }}">{{ alarm.text | e | replace('*', '&#42;') }}{{ '' if alarm.state == 'active' else ' (' ~ alarm.state ~ ')' }}</ha-alert>
+              {%- endfor -%}
+              {%- endif %}
+              {% endfor %}
+{%- endraw %}
+{%- set ns = namespace(left=readings) -%}
+{%- for title, icon, pattern in groups -%}
+{%- set found = ns.left | select('match', monitor ~ '_' ~ pattern) | list -%}
+{%- set ns.left = ns.left | reject('in', found) | list -%}
+{%- if title == 'Blood pressure' -%}
+{%- set found = found | sort(reverse=true) -%}{#- systolic, mean, diastolic -#}
+{%- endif -%}
+{%- if found %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: {{ title }}
+            icon: {{ icon }}
+{%- for id in found %}
+          - type: tile
+            entity: {{ id }}
+            name: {{ label(id) }}
+            vertical: true
+            grid_options:
+              columns: {{ 12 if found | count == 1 else 4 if found | count % 3 == 0 else 6 }}
+{%- endfor %}
+          - type: history-graph
+            hours_to_show: 6
+            grid_options:
+              columns: full
+            entities:
+{%- for id in found %}
+              - entity: {{ id }}
+                name: {{ label(id) }}
+{%- endfor %}
+{%- endif -%}
+{%- endfor %}
+{%- endif %}
