@@ -34,5 +34,5 @@ The add-on uses **host networking** so it can bind UDP and reach the monitor.
 
 - This project is a research/automation tool — it is **not** a medical device
   and must not be used for clinical decision-making.
-- 64-bit Home Assistant OS (`aarch64`) is recommended; 32-bit (`armv7`) may
-  fail to build `numpy` from source.
+- The add-on ships as a pre-built image for 64-bit Home Assistant OS (`amd64`
+  and `aarch64`); 32-bit `armv7` is not supported.

@@ -3,10 +3,10 @@ version: 0.1.2
 slug: intellivue-mqtt
 description: Bridge a Philips IntelliVue patient monitor (M3046A) to MQTT for Home Assistant.
 url: https://github.com/its-only-a-model-ship-it/intellivue-mqtt
+image: ghcr.io/its-only-a-model-ship-it/intellivue-mqtt:0.1.2
 arch:
   - aarch64
   - amd64
-  - armv7
 host_network: true
 init: false
 services:
