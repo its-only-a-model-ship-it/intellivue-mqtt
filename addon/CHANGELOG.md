@@ -6,8 +6,9 @@
   `unknown`. Home Assistant kept showing the last valid value before.
   Other MQTT consumers: the payload is now `None`, not empty.
 - The sensors become `unavailable` when the connection to the monitor is lost,
-  and when the bridge is stopped. `intellivue/status` now is `online` only
-  while the monitor is connected.
+  and when the bridge is stopped. The topic is now
+  `intellivue/<MAC address>/status`, one for each monitor; the setting
+  `availability_topic` is gone.
 - Stopping the add-on ends the session with the monitor properly, instead of
   being killed after 10 s.
 - Alarms appear in Home Assistant: `patient_alarms` and `technical_alarms` list
@@ -24,8 +25,10 @@
 - Sensors have attributes (e.g. why a reading isn't valid; source, code and
   priority of each alarm), icons, long-term statistics and, for temperatures,
   the unit conversion of Home Assistant.
+- Several monitors: `monitors` lists their addresses and names. Your
+  `monitor_host` still works for one.
 - Entity IDs contain the end of the monitor's MAC address, so that monitors can
-  be told apart, and the device can be named (`monitor_name`).
+  be told apart.
 - Sensor names in English or German (`language`), with the terms of Philips'
   manuals, or your own (`names_file`).
   Entity IDs don't depend on the names (Home Assistant 2025.10 or later).

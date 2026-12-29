@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 from collections.abc import Callable, Iterator
 from typing import Any, Self
@@ -89,6 +90,14 @@ def alarm_text(text: str) -> str:
     return " ".join(re.sub(r"[\x00-\x1f\ue000-\uf8ff]", " ", text).split())
 
 
+#: Longest single wait for a packet, so that a stop is noticed soon.
+RECEIVE_SLICE = 0.5
+
+
+class StoppedError(OSError):
+    """The bridge shuts down. An OSError ends intellipy's ``stream``."""
+
+
 class _LivenessSocket:
     """Wrap intellipy's UDP socket to notice a monitor that has gone silent.
 
@@ -107,16 +116,28 @@ class _LivenessSocket:
         socket: Any,
         stale_after: Callable[[], float | None],
         on_gone: Callable[[float], None],
+        *,
+        timeout: float = 0.0,
+        stop: threading.Event | None = None,
     ) -> None:
         self._socket = socket
         self._stale_after = stale_after
         self._on_gone = on_gone
+        self._timeout = timeout
+        self._stop = stop
         self._enabled = True
         self._last_seen = time.monotonic()
 
+    @property
+    def timeout(self) -> float:
+        return self._timeout
+
+    def set_timeout(self, timeout: float) -> None:
+        self._timeout = timeout
+
     def receive(self) -> Any:
         try:
-            data = self._socket.receive()
+            data = self._receive()
         except TimeoutError:
             self._check_silence()
             raise
@@ -125,6 +146,21 @@ class _LivenessSocket:
         else:
             self._last_seen = time.monotonic()
         return data
+
+    def _receive(self) -> Any:
+        """Wait up to the timeout, in slices to notice a stop."""
+        deadline = time.monotonic() + self._timeout
+        while True:
+            if self._enabled and self._stop is not None and self._stop.is_set():
+                raise StoppedError("the bridge shuts down")
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                self._socket.set_timeout(min(remaining, RECEIVE_SLICE))
+            try:
+                return self._socket.receive()
+            except TimeoutError:
+                if time.monotonic() >= deadline:
+                    raise
 
     def _check_silence(self) -> None:
         if not self._enabled:
@@ -136,7 +172,7 @@ class _LivenessSocket:
             raise OSError("monitor stopped sending data") from None
 
     def disable(self) -> None:
-        """Stop detecting silence while the association is being torn down."""
+        """Ignore silence and stop while the association is being torn down."""
         self._enabled = False
 
     def __getattr__(self, name: str) -> Any:
@@ -165,6 +201,7 @@ class MonitorSource(IntellivueClient):
         timeout: float = 5.0,
         device: str | None = None,
         request_enumerations: bool = True,
+        stop: threading.Event | None = None,
     ) -> None:
         super().__init__(
             transport=transport,
@@ -175,7 +212,13 @@ class MonitorSource(IntellivueClient):
             request_enumerations=request_enumerations,
         )
         self._last_alarms: dict[Any, Any] = {}
-        self.socket = _LivenessSocket(self.socket, self._stale_after, self._on_monitor_gone)
+        self.socket = _LivenessSocket(
+            self.socket,
+            self._stale_after,
+            self._on_monitor_gone,
+            timeout=timeout,
+            stop=stop,
+        )
 
     def __enter__(self) -> Self:
         return self

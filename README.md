@@ -11,7 +11,7 @@ M4) to **MQTT** for **Home Assistant**.
 It reads numerics and alarms over the IntelliVue Data Export protocol (UDP)
 via [intellipy](https://github.com/jaj42/intellipy), labels them by their
 `SCADAType`, and publishes them to an MQTT broker with Home Assistant
-auto-discovery. Sensors appear as a single "Philips M3046A" device.
+auto-discovery. Each monitor appears as a "Philips M3046A" device.
 
 ## Features
 
@@ -20,6 +20,7 @@ auto-discovery. Sensors appear as a single "Philips M3046A" device.
 - Home Assistant MQTT auto-discovery (device + sensors, retained config).
 - Availability (`online`/`offline`): follows the monitor's connection, with an
   MQTT Last Will for crashes.
+- One or several monitors, each a device of its own.
 - Config via TOML file and/or environment variables.
 - Runs as a long-lived service: reconnects to the monitor and broker
   automatically.

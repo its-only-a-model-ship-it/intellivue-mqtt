@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from typing import Any, Protocol
 
 from intellivue_mqtt.discovery import (
+    availability_topic,
     icon,
     numeric_metadata,
     sanitize_identifier,
@@ -28,6 +29,11 @@ NO_DEVICE_ID = "m3046a"
 
 #: Longest state Home Assistant accepts.
 MAX_STATE_LENGTH = 255
+
+
+def device_slug(monitor: dict[str, Any] | None) -> str:
+    """The monitor's MAC address as part of topics and ids."""
+    return sanitize_identifier(str((monitor or {}).get("system_id") or NO_DEVICE_ID))
 
 
 class Source(Protocol):
@@ -52,38 +58,30 @@ class Bridge:
         publisher: Publisher,
         *,
         device_name: str | None = None,
-        availability_topic: str = "intellivue/status",
         names: Names | None = None,
     ) -> None:
         self._publisher = publisher
         self._device_name = device_name
-        self._availability_topic = availability_topic
         self._names = names or Names()
 
     def run(self, source: Source, duration: float | None = None) -> None:
-        device_id = self._device_id(source)
-        slug = sanitize_identifier(device_id)
+        slug = device_slug(source.monitor)
         discovered: set[str] = set()
 
         for sample in source.stream(duration=duration):
             kind = sample.get("kind")
             if kind == "numeric":
-                self._handle_numeric(sample, device_id, slug, discovered)
+                self._handle_numeric(sample, slug, discovered)
             elif kind == "alarms":
-                self._handle_alarms(sample, device_id, slug, discovered)
+                self._handle_alarms(sample, slug, discovered)
 
     def _short_id(self, slug: str) -> str:
         """The end of the MAC address, which differs between monitors."""
         return "" if slug == NO_DEVICE_ID else slug[-6:]
 
-    def _device_id(self, source: Source) -> str:
-        monitor = source.monitor or {}
-        return str(monitor.get("system_id") or NO_DEVICE_ID)
-
     def _handle_numeric(
         self,
         sample: dict[str, Any],
-        device_id: str,
         slug: str,
         discovered: set[str],
     ) -> None:
@@ -104,12 +102,11 @@ class Bridge:
         metadata = numeric_metadata(unit)
         attributes = sample.get("attributes")
         name = self._names.sensor(plain, sample["handle"])
-        self._publish(label, name, payload, metadata, attributes, unit, device_id, slug, discovered)
+        self._publish(label, name, payload, metadata, attributes, unit, slug, discovered)
 
     def _handle_alarms(
         self,
         sample: dict[str, Any],
-        device_id: str,
         slug: str,
         discovered: set[str],
     ) -> None:
@@ -118,7 +115,7 @@ class Bridge:
             metadata = {"device_class": "enum", "options": ALARM_STATE_OPTIONS}
             label = "alarm_state"
             name = self._names.sensor(label)
-            self._publish(label, name, state, metadata, None, None, device_id, slug, discovered)
+            self._publish(label, name, state, metadata, None, None, slug, discovered)
         for kind in ("patient", "technical"):
             alarms = sample[kind]
             if alarms is None:
@@ -137,7 +134,7 @@ class Bridge:
             attributes = {"alarms": alarms, "count": len(alarms)}
             label = f"{kind}_alarms"
             name = self._names.sensor(label)
-            self._publish(label, name, payload, {}, attributes, None, device_id, slug, discovered)
+            self._publish(label, name, payload, {}, attributes, None, slug, discovered)
 
     def _publish(
         self,
@@ -147,12 +144,11 @@ class Bridge:
         metadata: dict[str, Any],
         attributes: dict[str, Any] | None,
         unit: str | None,
-        device_id: str,
         slug: str,
         discovered: set[str],
     ) -> None:
         """Publish a sensor's state, announcing the sensor the first time."""
-        topic = state_topic(device_id, label)
+        topic = state_topic(slug, label)
         attributes_topic = f"{topic}/attributes"
         if label not in discovered:
             discovered.add(label)
@@ -170,7 +166,7 @@ class Bridge:
                     or f"Philips M3046A {self._short_id(slug).upper()}".strip(),
                     device_id=slug,
                     entity_prefix=f"philips_m3046a_{self._short_id(slug)}".strip("_"),
-                    availability_topic=self._availability_topic,
+                    availability_topic=availability_topic(slug),
                     attributes_topic=attributes_topic if attributes is not None else None,
                     metadata=metadata,
                 ),

@@ -7,19 +7,12 @@ import logging
 import os
 import signal
 import sys
-import time
 from dataclasses import replace
 from types import FrameType
 
-from intellipy.client import AssociationError
-
-from intellivue_mqtt.bridge import Bridge
 from intellivue_mqtt.config import Config, load_config, validate
-from intellivue_mqtt.mqtt import MqttPublisher
-from intellivue_mqtt.names import Names, languages
-from intellivue_mqtt.source import MonitorSource
-
-log = logging.getLogger("intellivue_mqtt")
+from intellivue_mqtt.names import languages
+from intellivue_mqtt.service import serve
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,7 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bind-host")
     parser.add_argument("--bind-port", type=int)
     parser.add_argument("--monitor-name", help="name of the device in Home Assistant")
-    parser.add_argument("--monitor-host")
+    parser.add_argument(
+        "--monitor-host", action="append", help="monitor to connect to; repeat it for several"
+    )
     parser.add_argument("--monitor-port", type=int)
     parser.add_argument("--timeout", type=float)
     parser.add_argument("--language", help=f"of the sensor names: {', '.join(languages())}")
@@ -50,7 +45,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
     mqtt = cfg.mqtt
-    monitor = cfg.monitor
     if args.mqtt_host is not None:
         mqtt = replace(mqtt, host=args.mqtt_host)
     if args.mqtt_port is not None:
@@ -65,24 +59,24 @@ def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
         mqtt = replace(mqtt, ca_cert=args.mqtt_ca_cert)
     if args.discovery_prefix is not None:
         mqtt = replace(mqtt, discovery_prefix=args.discovery_prefix)
-    if args.bind_host is not None:
-        monitor = replace(monitor, bind_host=args.bind_host)
-    if args.bind_port is not None:
-        monitor = replace(monitor, bind_port=args.bind_port)
-    if args.monitor_name is not None:
-        monitor = replace(monitor, name=args.monitor_name)
+    monitors = cfg.monitors
     if args.monitor_host is not None:
-        monitor = replace(monitor, host=args.monitor_host)
-    if args.monitor_port is not None:
-        monitor = replace(monitor, port=args.monitor_port)
-    if args.timeout is not None:
-        monitor = replace(monitor, timeout=args.timeout)
+        monitors = tuple(replace(monitors[0], host=host, name=None) for host in args.monitor_host)
+    for option, setting in (
+        ("bind_host", "bind_host"),
+        ("bind_port", "bind_port"),
+        ("monitor_name", "name"),
+        ("monitor_port", "port"),
+        ("timeout", "timeout"),
+    ):
+        if (value := getattr(args, option)) is not None:
+            monitors = tuple(replace(monitor, **{setting: value}) for monitor in monitors)
     names = cfg.names
     if args.language is not None:
         names = replace(names, language=args.language)
     if args.names_file is not None:
         names = replace(names, file=args.names_file)
-    return Config(mqtt=mqtt, monitor=monitor, names=names)
+    return Config(mqtt=mqtt, monitors=monitors, names=names)
 
 
 def _terminate(signum: int, frame: FrameType | None) -> None:
@@ -94,83 +88,12 @@ def _terminate(signum: int, frame: FrameType | None) -> None:
     raise KeyboardInterrupt
 
 
-def serve(cfg: Config, duration: float | None) -> int:
-    """Run the bridge, reconnecting to the monitor if the association drops."""
-    publisher = MqttPublisher(
-        cfg.mqtt.host,
-        cfg.mqtt.port,
-        username=cfg.mqtt.username,
-        password=cfg.mqtt.password,
-        discovery_prefix=cfg.mqtt.discovery_prefix,
-        availability_topic=cfg.mqtt.availability_topic,
-        tls=cfg.mqtt.tls,
-        ca_cert=cfg.mqtt.ca_cert,
-    )
-    try:
-        publisher.connect()
-        bridge = Bridge(
-            publisher,
-            device_name=cfg.monitor.name,
-            availability_topic=cfg.mqtt.availability_topic,
-            names=Names(cfg.names.language, cfg.names.file),
-        )
-        while True:
-            _run_session(cfg, publisher, bridge, duration)
-            if duration is not None:
-                break
-            log.info("reconnecting to monitor in %.1f s", cfg.monitor.reconnect_delay)
-            time.sleep(cfg.monitor.reconnect_delay)
-    except KeyboardInterrupt:
-        log.info("interrupted")
-    finally:
-        publisher.close()
-    return 0
-
-
-def _run_session(
-    cfg: Config, publisher: MqttPublisher, bridge: Bridge, duration: float | None
-) -> None:
-    """Associate with the monitor and publish until the association ends."""
-    try:
-        with MonitorSource(
-            "udp",
-            port_address=cfg.monitor.bind_host,
-            port_number=cfg.monitor.bind_port,
-            timeout=cfg.monitor.timeout,
-        ) as source:
-            if cfg.monitor.host:
-                source.associate_direct(cfg.monitor.host, cfg.monitor.port)
-            else:
-                source.associate()
-            log.info(
-                "monitor associated (%s); keep-alive timeout %.0f s",
-                (source.monitor or {}).get("model") or "unknown",
-                source.keep_alive_time,
-            )
-            publisher.set_available(True)
-            try:
-                bridge.run(source, duration=duration)
-            finally:
-                publisher.set_available(False)
-    except AssociationError as err:
-        # The monitor refused or never answered the association handshake.
-        # This is a normal, self-healing transient (e.g. the monitor still
-        # holds a session from an unclean shutdown), so report it as a
-        # single friendly line rather than an error with a traceback.
-        log.warning("could not associate with the monitor: %s", err)
-    except OSError as err:
-        # Network trouble: no route, a name which doesn't resolve, port in use.
-        log.warning("monitor connection failed: %s", err)
-    except Exception:
-        log.exception("monitor stream failed")
-
-
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     log_level = args.log_level or os.environ.get("INTELLIVUE_LOG_LEVEL") or "INFO"
     logging.basicConfig(
         level=getattr(logging, log_level.upper(), logging.INFO),
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        format="%(asctime)s %(levelname)s [%(threadName)s] %(name)s: %(message)s",
     )
 
     try:

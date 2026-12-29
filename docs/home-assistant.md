@@ -2,7 +2,7 @@
 
 `intellivue-mqtt` bridges a Philips IntelliVue patient monitor (M3046A) to MQTT,
 and Home Assistant picks the data up automatically via MQTT discovery. The
-monitor appears as a single **"Philips M3046A"** device with one sensor per
+monitor appears as a **"Philips M3046A"** device with one sensor per
 vital sign.
 
 ```
@@ -51,9 +51,7 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 | `mqtt_tls` | `true` | Encrypt the connection to another broker (`mqtt_port` is then usually `8883`). Not needed for the Mosquitto add-on. |
 | `mqtt_ca_cert` | `ca.crt` | Private CA of the broker, a file in Home Assistant's `/ssl` folder. |
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
-| `monitor_name` | `Bed 1` | Name of the device in Home Assistant. Default: `Philips M3046A` and the last six digits of its MAC address. |
-| `monitor_host` | `192.168.60.20` | Monitor IP for **direct-connect** (required when the monitor is on a different subnet). Leave empty to auto-discover via UDP broadcast (only works on the monitor's own subnet). |
-| `monitor_port` | `24105` | Monitor data port (Philips default). |
+| `monitors` | see below | The monitors: `host` (IP address), and optionally `name` (of the device in Home Assistant; default `Philips M3046A` and the last six digits of its MAC address) and `port` (default `24105`). Empty: discover one monitor via UDP broadcast, which only works on its own subnet. |
 | `language` | `de` | Language of the sensor names: `en` or `de`. |
 | `names_file` | `names.toml` | Your own sensor names or another language, see [Configuration](configuration.md#names). |
 | `log_level` | `info` | `debug` for verbose logs. |
@@ -110,16 +108,23 @@ is lost; a monitor which is switched off is noticed after about 130 s.
 Entity IDs are made of the model, the last six digits of the monitor's MAC
 address and the names above, e.g.
 `sensor.philips_m3046a_0d348a_temperature_33562`. They don't change with the
-language (`language`), your own names (`names_file`) or the name of the device
-(`monitor_name`).
+language (`language`), your own names (`names_file`) or the `name` of the device.
 
 ### More than one monitor
 
-Each monitor needs its own bridge, and the add-on can only be installed once.
-Run the others as a container or service on another machine (see
-[Deployment](deployment.md)) and give each its own `availability_topic`, e.g.
-`intellivue/status2`: with a shared one, all sensors become unavailable when one
-monitor disconnects.
+List them all; each becomes a device of its own:
+
+```yaml
+monitors:
+  - host: 192.168.60.20
+    name: Bed 1
+  - host: 192.168.60.21
+    name: Bed 2
+```
+
+They are independent: if one is switched off, only its sensors become
+unavailable. Several monitors need their addresses, since discovery finds only
+one. The log shows the monitor's name (or address) in brackets.
 
 ### Attributes
 
@@ -149,7 +154,7 @@ Over MQTT the attributes are JSON on `<topic of the sensor>/attributes`.
 | `MQTT broker … unreachable` | Mosquitto not running, or wrong `mqtt_host` / `mqtt_port` | Check Mosquitto is running and its port on the host. |
 | `… unreachable (… certificate verify failed …)` | The broker's certificate isn't trusted, or is for another host name | Set `mqtt_ca_cert`, and use the name in the certificate as `mqtt_host`. |
 | `MQTT broker … refused the connection` | Wrong login | Clear `mqtt_username` and `mqtt_password` to use the one from Home Assistant, or correct them. |
-| `could not associate with the monitor` / `monitor connection failed` | Can't reach the monitor | Ensure `monitor_host` is set and the HA→monitor path allows **UDP 24105**. |
+| `could not associate with the monitor` / `monitor connection failed` | Can't reach the monitor | Ensure its address is in `monitors` and the HA→monitor path allows **UDP 24105**. |
 | Sensors stay `unknown` | No patient/sensors attached | Expected — attach leads, an SpO₂ clip, or a cuff. |
 | Add-on fails to build | 32-bit OS | Use 64-bit Home Assistant OS (`aarch64`). |
 | Device doesn't appear | MQTT discovery off | Enable discovery in the MQTT integration. |
@@ -159,7 +164,7 @@ Over MQTT the attributes are JSON on `<topic of the sensor>/attributes`.
 - **Home Assistant Container / Core** — run it as a Docker container
   (`docker-compose.yml`) or a systemd service. See
   [Deployment](deployment.md).
-- If the bridge runs **on the monitor's subnet**, leave `monitor_host` empty
+- If the bridge runs **on the monitor's subnet**, leave `monitors` empty
   (broadcast discovery works there) and point `mqtt_host` at the broker.
 
 > This project is a research/automation tool — **not** a medical device. Do not

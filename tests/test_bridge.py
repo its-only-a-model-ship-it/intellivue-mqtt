@@ -58,7 +58,7 @@ def test_bridge_publishes_discovery_once_and_every_state() -> None:
 
     config = publisher.discoveries[0][1]
     assert config["unit_of_measurement"] == "bpm"  # short unit, not the verbose string
-    assert config["availability_topic"] == "intellivue/status"
+    assert config["availability_topic"] == "intellivue/0009fb0d348a/status"
     assert config["device"]["identifiers"] == ["0009fb0d348a"]
 
 

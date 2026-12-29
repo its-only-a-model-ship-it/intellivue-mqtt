@@ -1,39 +1,49 @@
-"""The service loop against a minimal MQTT broker, with a fake monitor."""
+"""The service against a minimal MQTT broker, with fake monitors."""
 
+import os
 import shutil
+import signal
 import socket
 import ssl
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 import pytest
+from intellipy.client import AssociationError
 
-from intellivue_mqtt import cli
+from intellivue_mqtt import cli, service
 from intellivue_mqtt.config import Config, MonitorConfig, MqttConfig
 from intellivue_mqtt.mqtt import MqttPublisher
 
 
 class Broker:
-    """Accept one MQTT 3.1.1 client and record its publishes."""
+    """Accept MQTT 3.1.1 clients and record their publishes."""
 
     def __init__(self, tls: ssl.SSLContext | None = None) -> None:
         self.messages: list[tuple[str, str]] = []
-        self.clean_disconnect = False
+        self.wills: list[str] = []
+        self.clean_disconnects = 0
         self.connected = threading.Event()
         self._server = socket.create_server(("127.0.0.1", 0))
         if tls:
             self._server = tls.wrap_socket(self._server, server_side=True)
-        self._server.settimeout(10)
         self.port = self._server.getsockname()[1]
-        self.thread = threading.Thread(target=self._run, daemon=True)
-        self.thread.start()
+        threading.Thread(target=self._accept, daemon=True).start()
 
-    def _run(self) -> None:
-        with self._server, self._server.accept()[0] as conn, conn.makefile("rb") as stream:
+    def _accept(self) -> None:
+        while True:
+            try:
+                conn = self._server.accept()[0]
+            except OSError:  # a client which refused our certificate
+                continue
+            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+
+    def _serve(self, conn: socket.socket) -> None:
+        with conn, conn.makefile("rb") as stream:
             while head := stream.read(1):
                 length = shift = 0
                 while True:
@@ -44,7 +54,14 @@ class Broker:
                         break
                 body = stream.read(length)
                 kind, qos = head[0] >> 4, (head[0] >> 1) & 3
-                if kind == 1:  # CONNECT
+                if kind == 1:  # CONNECT: header, client id, topic of the will
+                    fields = []
+                    rest = body[10:]
+                    while rest:
+                        size = int.from_bytes(rest[:2], "big")
+                        fields.append(rest[2 : 2 + size].decode())
+                        rest = rest[2 + size :]
+                    self.wills.append(fields[1])
                     conn.sendall(b"\x20\x02\x00\x00")
                 elif kind == 3:  # PUBLISH
                     end = 2 + int.from_bytes(body[:2], "big")
@@ -53,60 +70,152 @@ class Broker:
                         conn.sendall(b"\x40\x02" + body[end : end + 2])
                         end += 2
                     self.messages.append((topic, body[end:].decode()))
-                    # Now the client has seen the CONNACK.
                     self.connected.set()
                 elif kind == 14:  # DISCONNECT
-                    self.clean_disconnect = True
+                    self.clean_disconnects += 1
                     return
 
+    def payloads(self, topic: str) -> list[str]:
+        return [payload for name, payload in self.messages if name == topic]
 
-def test_availability_follows_the_monitor(monkeypatch: pytest.MonkeyPatch) -> None:
+
+def wait_for(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
+
+
+class FakeMonitor:
+    """Monitors by host; a host which isn't listed doesn't answer."""
+
+    ids: ClassVar[dict[str, str]] = {"one": "00:01", "two": "00:02"}
+    sessions: ClassVar[dict[str, int]]
+    closed: ClassVar[list[str]]
+    broker: ClassVar[Broker]
+    #: Called in each session: host, number of the session, and the stop event.
+    script: ClassVar[Callable[[str, int, threading.Event], None]]
+    keep_alive_time = 130.0
+
+    def __init__(self, *args: Any, stop: threading.Event, **kwargs: Any) -> None:
+        self.stop = stop
+        self.host = ""
+        self.monitor: dict[str, Any] = {}
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.closed.append(self.host)
+
+    def associate_direct(self, host: str, port: int) -> None:
+        self.host = host
+        if host not in self.ids:
+            raise AssociationError("no answer")
+        self.monitor = {"system_id": self.ids[host], "model": "M3046"}
+        self.sessions[host] = self.sessions.get(host, 0) + 1
+
+    def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
+        status = f"intellivue/{self.ids[self.host].replace(':', '')}/status"
+        wait_for(lambda: self.broker.payloads(status)[-1:] == ["online"])
+        yield {
+            "kind": "numeric",
+            "label": "spo2",
+            "handle": 7,
+            "value": 97.0,
+            "unit": "%",
+            "valid": True,
+        }
+        type(self).script(self.host, self.sessions[self.host], self.stop)
+
+
+@pytest.fixture
+def broker(monkeypatch: pytest.MonkeyPatch) -> Iterator[Broker]:
     broker = Broker()
-    sessions: list[str] = []
+    FakeMonitor.broker = broker
+    FakeMonitor.sessions = {}
+    FakeMonitor.closed = []
+    monkeypatch.setattr(service, "MonitorSource", FakeMonitor)
+    previous = signal.signal(signal.SIGTERM, cli._terminate)
+    yield broker
+    signal.signal(signal.SIGTERM, previous)
 
-    class FakeMonitor:
-        monitor = {"system_id": "00:01", "model": "M3046"}  # noqa: RUF012
-        keep_alive_time = 130.0
 
-        def __init__(self, *args: Any, **kwargs: Any) -> None:
-            assert broker.connected.wait(5)
-
-        def __enter__(self) -> Self:
-            return self
-
-        def __exit__(self, *exc: object) -> None:
-            sessions.append("closed")
-
-        def associate_direct(self, host: str, port: int) -> None:
-            pass
-
-        def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
-            yield {
-                "kind": "numeric",
-                "label": "spo2",
-                "handle": 7,
-                "value": 97.0,
-                "unit": "%",
-                "valid": True,
-            }
-            if sessions:  # second session: SIGTERM arrives
-                cli._terminate(15, None)
-
-    monkeypatch.setattr(cli, "MonitorSource", FakeMonitor)
-    cfg = Config(
+def _config(broker: Broker, *hosts: str) -> Config:
+    return Config(
         MqttConfig(host="127.0.0.1", port=broker.port),
-        MonitorConfig(host="monitor", reconnect_delay=0.0),
+        tuple(MonitorConfig(host=host, reconnect_delay=0.01) for host in hosts),
     )
-    assert cli.serve(cfg, None) == 0
-    broker.thread.join(5)
 
-    assert sessions == ["closed", "closed"]
-    assert broker.clean_disconnect
-    status = [payload for topic, payload in broker.messages if topic == "intellivue/status"]
-    # On connect, two sessions, close.
-    assert status == ["offline", "online", "offline", "online", "offline", "offline"]
-    assert ("intellivue/0001/spo2_7", "97.0") in broker.messages
-    assert ("homeassistant/sensor/intellivue_0001_spo2/config", "") in broker.messages
+
+def test_availability_follows_the_monitor(broker: Broker) -> None:
+    def script(host: str, session: int, stop: threading.Event) -> None:
+        if session == 2:
+            os.kill(os.getpid(), signal.SIGTERM)
+            assert stop.wait(5)
+
+    FakeMonitor.script = script
+    assert service.serve(_config(broker, "one")) == 0
+
+    status = broker.payloads("intellivue/0001/status")
+    # Between the sessions, and at the end.
+    assert [s for i, s in enumerate(status) if i == 0 or s != status[i - 1]][-4:] == [
+        "online",
+        "offline",
+        "online",
+        "offline",
+    ]
+    assert broker.wills == ["intellivue/0001/status"]  # one connection for both sessions
+    wait_for(lambda: broker.clean_disconnects == 1)
+    assert "97.0" in broker.payloads("intellivue/0001/spo2_7")
+    assert broker.payloads("homeassistant/sensor/intellivue_0001_spo2/config") == ["", ""]
+
+
+def test_monitors_are_independent(broker: Broker) -> None:
+    """One is off, one reconnects, and one streams on until SIGTERM."""
+
+    def script(host: str, session: int, stop: threading.Event) -> None:
+        if host == "one":
+            assert stop.wait(5)  # streams through all sessions of the other
+        elif session == 3:
+            wait_for(lambda: broker.payloads("intellivue/0001/status")[-1:] == ["online"])
+            os.kill(os.getpid(), signal.SIGTERM)
+            assert stop.wait(5)
+
+    FakeMonitor.script = script
+    assert service.serve(_config(broker, "one", "off", "two")) == 0
+
+    assert FakeMonitor.sessions["one"] == 1
+    assert FakeMonitor.sessions["two"] == 3
+    assert FakeMonitor.closed.count("off") >= 1
+    # Each has its own Last Will, and is offline at the end.
+    assert sorted(broker.wills) == ["intellivue/0001/status", "intellivue/0002/status"]
+    assert broker.payloads("intellivue/0001/status")[-1] == "offline"
+    assert broker.payloads("intellivue/0002/status")[-1] == "offline"
+    wait_for(lambda: broker.clean_disconnects == 2)
+
+
+def test_duration_ends_every_monitor(broker: Broker) -> None:
+    FakeMonitor.script = lambda host, session, stop: None
+    assert service.serve(_config(broker, "one", "two"), duration=1.0) == 0
+    assert FakeMonitor.sessions == {"one": 1, "two": 1}
+
+
+def test_stop_interrupts_a_silent_monitor() -> None:
+    """The real source, waiting for an answer from an address without one."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as silent:
+        silent.bind(("127.0.0.1", 0))
+        monitor = MonitorConfig(host="127.0.0.1", port=silent.getsockname()[1])
+        stop = threading.Event()
+        cfg = Config(MqttConfig(host="127.0.0.1"), (monitor,))
+        worker = threading.Thread(target=service.MonitorWorker(cfg, monitor, stop).run)
+        worker.start()
+        assert silent.recvfrom(2048)[0]  # the association request
+        start = time.monotonic()
+        stop.set()
+        worker.join(5)
+        assert not worker.is_alive()
+        assert time.monotonic() - start < 2
 
 
 def test_invalid_configuration_is_reported(capsys: pytest.CaptureFixture[str]) -> None:
@@ -167,7 +276,6 @@ def test_tls(certificate: Path) -> None:
     assert broker.messages[0] == ("intellivue/status", "offline")
 
 
-@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
 def test_tls_refuses_an_untrusted_broker(
     certificate: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

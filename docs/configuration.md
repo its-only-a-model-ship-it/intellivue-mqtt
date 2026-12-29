@@ -19,14 +19,12 @@ password = ""          # optional
 # tls = true           # the port is then usually 8883
 # ca_cert = "/etc/intellivue-mqtt/ca.crt"
 discovery_prefix = "homeassistant"
-availability_topic = "intellivue/status"
 
 [monitor]
 # name = "Bed 1"
 # host = "192.168.60.20"   # uncomment to connect directly by IP (cross-subnet)
 port = 24105
 bind_host = "0.0.0.0"
-bind_port = 24005
 timeout = 25.0
 reconnect_delay = 5.0
 
@@ -46,7 +44,6 @@ language = "en"
 | `tls` | `false` | Encrypt the connection; the broker's certificate and host name are verified. Set `port` too, usually `8883` |
 | `ca_cert` | — | CA certificate (PEM) which signed the broker's; default: the system's CAs |
 | `discovery_prefix` | `homeassistant` | HA MQTT discovery prefix |
-| `availability_topic` | `intellivue/status` | `online` while data from the monitor is flowing, else `offline` (also the Last Will) |
 
 ### `[monitor]`
 
@@ -56,9 +53,29 @@ language = "en"
 | `host` | — (none) | Monitor IP; when set, connect directly. When omitted, auto-discover via UDP broadcast (only on the monitor's own subnet). |
 | `port` | `24105` | Monitor data port (Philips IntelliVue default) |
 | `bind_host` | `0.0.0.0` | Local UDP bind address |
-| `bind_port` | `24005` | Local UDP discovery port |
+| `bind_port` | — | Local UDP port; default: `24005` for discovery, where monitors announce themselves, otherwise any free one |
 | `timeout` | `25.0` | Seconds any single read may block |
 | `reconnect_delay` | `5.0` | Seconds to wait before reconnecting after a drop |
+
+### `[[monitors]]`
+
+For several monitors, one entry each. An entry can have all settings of
+`[monitor]`, which has the defaults for those it leaves out. Every one needs a
+`host`:
+
+```toml
+[[monitors]]
+name = "Bed 1"
+host = "192.168.60.20"
+
+[[monitors]]
+name = "Bed 2"
+host = "192.168.60.21"
+```
+
+In the environment, `INTELLIVUE_MONITORS` has the list as JSON:
+`[{"name": "Bed 1", "host": "192.168.60.20"}, …]`. On the command line, repeat
+`--monitor-host`.
 
 ### `[names]`
 
@@ -68,8 +85,8 @@ language = "en"
 | `file` | — | TOML file with your own names |
 
 Only the displayed names change. Topics, entity IDs and states are the same in
-every language, and the alarm texts are the monitor's own. The terms are those of Philips'
-manuals; the language files name the sources. Your file takes
+every language, and the alarm texts are the monitor's own. The terms are those
+of Philips' manuals; the language files name the sources. Your file takes
 precedence over the language and needs only the names to change. A name for a
 sensor's full label is used as it is; to others the object number is added:
 
@@ -91,11 +108,10 @@ prefixed with `INTELLIVUE_`:
 
 - `INTELLIVUE_MQTT_HOST`, `INTELLIVUE_MQTT_PORT`, `INTELLIVUE_MQTT_USERNAME`,
   `INTELLIVUE_MQTT_PASSWORD`, `INTELLIVUE_MQTT_TLS`, `INTELLIVUE_MQTT_CA_CERT`,
-  `INTELLIVUE_MQTT_DISCOVERY_PREFIX`,
-  `INTELLIVUE_MQTT_AVAILABILITY_TOPIC`
-- `INTELLIVUE_MONITOR_NAME`, `INTELLIVUE_MONITOR_HOST`, `INTELLIVUE_MONITOR_PORT`, `INTELLIVUE_MONITOR_BIND_HOST`,
-  `INTELLIVUE_MONITOR_BIND_PORT`, `INTELLIVUE_MONITOR_TIMEOUT`,
-  `INTELLIVUE_MONITOR_RECONNECT_DELAY`
+  `INTELLIVUE_MQTT_DISCOVERY_PREFIX`
+- `INTELLIVUE_MONITOR_NAME`, `INTELLIVUE_MONITOR_HOST`, `INTELLIVUE_MONITOR_PORT`,
+  `INTELLIVUE_MONITOR_BIND_HOST`, `INTELLIVUE_MONITOR_BIND_PORT`, `INTELLIVUE_MONITOR_TIMEOUT`,
+  `INTELLIVUE_MONITOR_RECONNECT_DELAY`; for several monitors `INTELLIVUE_MONITORS`
 - `INTELLIVUE_NAMES_LANGUAGE`, `INTELLIVUE_NAMES_FILE`
 - `INTELLIVUE_LOG_LEVEL` (default `INFO`)
 

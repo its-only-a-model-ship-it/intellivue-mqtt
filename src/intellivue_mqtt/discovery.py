@@ -47,6 +47,11 @@ def state_topic(device_id: str, label: str) -> str:
     return f"intellivue/{sanitize_identifier(device_id)}/{label}"
 
 
+def availability_topic(device_id: str) -> str:
+    """MQTT topic which tells whether data of a monitor is flowing."""
+    return f"intellivue/{sanitize_identifier(device_id)}/status"
+
+
 def short_unit(unit: str | int | None) -> str | None:
     """Trim a verbose 11073 unit to its short symbol (``"bpm (...)"`` -> ``"bpm"``).
 

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from intellivue_mqtt.config import load_config, validate
 from intellivue_mqtt.names import languages
 
 RUN_SH = Path(__file__).parent.parent / "addon" / "run.sh"
@@ -159,10 +160,7 @@ def test_tls_from_supervisor(tmp_path: Path, supervisor: Supervisor) -> None:
 def test_names(tmp_path: Path, supervisor: Supervisor) -> None:
     env, _ = run(tmp_path, supervisor)
     assert (env["INTELLIVUE_NAMES_LANGUAGE"], env["INTELLIVUE_NAMES_FILE"]) == ("en", "")
-    env, _ = run(
-        tmp_path, supervisor, language="de", names_file="names.toml", monitor_name="Bett 1"
-    )
-    assert env["INTELLIVUE_MONITOR_NAME"] == "Bett 1"
+    env, _ = run(tmp_path, supervisor, language="de", names_file="names.toml")
     assert env["INTELLIVUE_NAMES_LANGUAGE"] == "de"
     assert env["INTELLIVUE_NAMES_FILE"] == "/config/names.toml"
 
@@ -173,3 +171,20 @@ def test_languages_of_the_addon() -> None:
     match = re.search(r"language: list\((.*)\)", config)
     assert match is not None
     assert sorted(match[1].split("|")) == languages()
+
+
+def test_monitors(tmp_path: Path, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
+    def hosts(**options: Any) -> list[tuple[str | None, str | None]]:
+        env, _ = run(tmp_path, supervisor, **options)
+        for key, value in env.items():
+            if key.startswith("INTELLIVUE_"):
+                monkeypatch.setenv(key, value)
+        cfg = load_config()
+        validate(cfg)
+        return [(monitor.name, monitor.host) for monitor in cfg.monitors]
+
+    monitors = [{"host": "192.0.2.1", "name": 'Bett "1"'}, {"host": "192.0.2.2", "port": 24106}]
+    assert hosts(monitors=monitors) == [('Bett "1"', "192.0.2.1"), (None, "192.0.2.2")]
+    # The options of 0.1.5, saved by Home Assistant, go on working.
+    assert hosts(monitor_host="192.0.2.3", monitor_port=24105) == [(None, "192.0.2.3")]
+    assert hosts(monitors=[], monitor_host="") == [(None, None)]  # discovery

@@ -1,8 +1,8 @@
 # IntelliVue MQTT
 
 Bridges a **Philips IntelliVue patient monitor** (tested with the M3046A / M3 /
-M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
-"Philips M3046A" device via MQTT discovery.
+M4) to **MQTT** for Home Assistant. Each monitor appears automatically as a
+"Philips M3046A" device with its sensors via MQTT discovery.
 
 ## Prerequisites
 
@@ -11,7 +11,7 @@ M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
    MAC in your DHCP server (verified working on UniFi).
 2. The add-on must be able to reach the monitor over **UDP port 24105**. When
    the monitor is on a different subnet than Home Assistant, set
-   **`monitor_host`** to the monitor's IP (direct-connect). Leave it empty only
+   its IP address in **`monitors`** (direct-connect). Leave that empty only
    if the monitor is on the same subnet as Home Assistant (broadcast discovery).
 3. Home Assistant's **MQTT integration** with **discovery enabled** (default).
 
@@ -29,9 +29,20 @@ M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
 - **`mqtt_ca_cert`** — CA certificate for a broker with a private CA: a file in
   Home Assistant's `/ssl` folder, e.g. `ca.crt`.
 - **`discovery_prefix`** — HA MQTT discovery prefix (default `homeassistant`).
-- **`monitor_name`** — name of the device in Home Assistant, e.g. `Bed 1`.
-- **`monitor_host`** — monitor IP for direct-connect (empty = broadcast discovery).
-- **`monitor_port`** — monitor data port (default `24105`).
+- **`monitors`** — the monitors to connect to. `host` is the monitor's IP address;
+  `name`, the name of the device in Home Assistant, and `port` are optional:
+
+  ```yaml
+  monitors:
+    - host: 192.168.60.20
+      name: Bed 1
+    - host: 192.168.60.21
+      name: Bed 2
+  ```
+
+  Empty: discover one monitor by broadcast, on Home Assistant's own subnet.
+- **`monitor_host`** / **`monitor_port`** — for one monitor, from before 0.2.0; not
+  used if `monitors` is set.
 - **`language`** — language of the sensor names, `en` or `de`. Entity IDs and
   states don't change with it; the alarm texts are the monitor's own.
 - **`names_file`** — your own sensor names, e.g. `names.toml` in the add-on's

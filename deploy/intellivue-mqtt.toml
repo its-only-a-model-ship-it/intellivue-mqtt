@@ -9,7 +9,6 @@ password = ""                  # optional
 # tls = true                   # encrypt; the port is then usually 8883
 # ca_cert = "/etc/intellivue-mqtt/ca.crt"  # for a private CA
 discovery_prefix = "homeassistant"
-availability_topic = "intellivue/status"
 
 [monitor]
 # name = "Bed 1"              # of the device in Home Assistant
@@ -19,9 +18,16 @@ availability_topic = "intellivue/status"
 # host = "192.168.60.20"
 port = 24105
 bind_host = "0.0.0.0"
-bind_port = 24005
 timeout = 25.0
 reconnect_delay = 5.0
+
+# Several monitors: an entry for each, instead of `host` above.
+# [[monitors]]
+# name = "Bed 1"
+# host = "192.168.60.20"
+# [[monitors]]
+# name = "Bed 2"
+# host = "192.168.60.21"
 
 [names]
 language = "en"                # of the sensor names: en or de
