@@ -8,12 +8,16 @@ class FakePublisher:
     def __init__(self) -> None:
         self.states: list[tuple[str, str | float | None]] = []
         self.discoveries: list[tuple[str, dict[str, Any]]] = []
+        self.removed: list[str] = []
 
     def publish_state(self, topic: str, payload: str | float | None) -> None:
         self.states.append((topic, payload))
 
     def publish_discovery(self, object_id: str, config: dict[str, Any]) -> None:
         self.discoveries.append((object_id, config))
+
+    def remove_discovery(self, object_id: str) -> None:
+        self.removed.append(object_id)
 
 
 class FakeSource:
@@ -24,6 +28,7 @@ class FakeSource:
         yield {
             "kind": "numeric",
             "label": "heart_rate",
+            "handle": 33423,
             "scada_type": "NOM_ECG_CARD_BEAT_RATE",
             "value": 72.0,
             "unit": "bpm ( beats per minute used e.g. for HR/PULSE )",
@@ -32,6 +37,7 @@ class FakeSource:
         yield {
             "kind": "numeric",
             "label": "heart_rate",
+            "handle": 33423,
             "scada_type": "NOM_ECG_CARD_BEAT_RATE",
             "value": 73.0,
             "unit": "bpm ( beats per minute used e.g. for HR/PULSE )",
@@ -45,8 +51,8 @@ def test_bridge_publishes_discovery_once_and_every_state() -> None:
 
     assert len(publisher.discoveries) == 1
     assert len(publisher.states) == 2
-    assert publisher.states[0] == ("intellivue/0009fb0d348a/heart_rate", "72.0")
-    assert publisher.states[1] == ("intellivue/0009fb0d348a/heart_rate", "73.0")
+    assert publisher.states[0] == ("intellivue/0009fb0d348a/heart_rate_33423", "72.0")
+    assert publisher.states[1] == ("intellivue/0009fb0d348a/heart_rate_33423", "73.0")
 
     config = publisher.discoveries[0][1]
     assert config["unit_of_measurement"] == "bpm"  # short unit, not the verbose string
@@ -60,6 +66,7 @@ def test_bridge_resets_state_when_invalid() -> None:
             yield {
                 "kind": "numeric",
                 "label": "temperature",
+                "handle": 33562,
                 "scada_type": "NOM_TEMP",
                 "value": None,
                 "unit": "°C ( degree-celsius )",
@@ -69,7 +76,7 @@ def test_bridge_resets_state_when_invalid() -> None:
     publisher = FakePublisher()
     Bridge(publisher).run(InvalidSource())
 
-    assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature", "None")
+    assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature_33562", "None")
 
 
 def test_bridge_publishes_alarms_and_their_end() -> None:
@@ -114,7 +121,12 @@ def test_bridge_keeps_sensors_of_the_same_type_apart() -> None:
 
     prefix = "intellivue/0009fb0d348a/"
     assert [(t.removeprefix(prefix), p) for t, p in publisher.states] == [
-        ("temperature", "36.4"),
+        ("temperature_33562", "36.4"),
         ("temperature_33570", "22.1"),
     ] * 2
-    assert len(publisher.discoveries) == 2
+    assert [config["name"] for _, config in publisher.discoveries] == [
+        "Temperature 33562",
+        "Temperature 33570",
+    ]
+    # The entity of 0.1.5, which had no handle in its name, goes away.
+    assert set(publisher.removed) == {"intellivue_0009fb0d348a_temperature"}

@@ -31,6 +31,8 @@ class Publisher(Protocol):
 
     def publish_discovery(self, object_id: str, config: dict[str, Any]) -> None: ...
 
+    def remove_discovery(self, object_id: str) -> None: ...
+
 
 class Bridge:
     """Stream samples from a source and publish them with HA discovery."""
@@ -50,12 +52,11 @@ class Bridge:
         device_id = self._device_id(source)
         slug = sanitize_identifier(device_id)
         discovered: set[str] = set()
-        owners: dict[str, Any] = {}
 
         for sample in source.stream(duration=duration):
             kind = sample.get("kind")
             if kind == "numeric":
-                self._handle_numeric(sample, device_id, slug, discovered, owners)
+                self._handle_numeric(sample, device_id, slug, discovered)
             elif kind == "alarms":
                 self._handle_alarms(sample, device_id, slug, discovered)
 
@@ -69,15 +70,15 @@ class Bridge:
         device_id: str,
         slug: str,
         discovered: set[str],
-        owners: dict[str, Any],
     ) -> None:
         # The label is derived from the SCADA type, which two sensors can share
-        # (e.g. two temperature probes). Only the handle tells them apart; the
-        # first one keeps the plain name.
-        label = str(sample["label"])
-        handle = sample.get("handle")
-        if owners.setdefault(label, handle) != handle:
-            label = f"{label}_{handle}"
+        # (e.g. two temperature probes). Only the handle tells them apart, so
+        # it is part of every name.
+        plain = str(sample["label"])
+        label = f"{plain}_{sample['handle']}"
+        if label not in discovered:
+            # Up to 0.1.5 the name had no handle: remove that entity.
+            self._publisher.remove_discovery(f"intellivue_{slug}_{plain}")
 
         if sample.get("valid") and sample.get("value") is not None:
             payload = str(sample["value"])

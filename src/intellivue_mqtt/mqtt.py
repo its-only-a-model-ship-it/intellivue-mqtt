@@ -130,6 +130,11 @@ class MqttPublisher:
         topic = f"{self._discovery_prefix}/sensor/{object_id}/config"
         self._client.publish(topic, json.dumps(config), qos=1, retain=True)
 
+    def remove_discovery(self, object_id: str) -> None:
+        """Make Home Assistant drop a sensor: clear its retained config."""
+        topic = f"{self._discovery_prefix}/sensor/{object_id}/config"
+        self._client.publish(topic, "", qos=1, retain=True)
+
     def close(self) -> None:
         """Mark the sensors unavailable and disconnect.
 

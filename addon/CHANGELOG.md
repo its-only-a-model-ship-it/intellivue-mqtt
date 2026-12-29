@@ -14,8 +14,10 @@
   all active alarms and clear when they end, `alarm_state` tells whether alarms
   are switched off at the monitor. They replace the topic `alarm`, which held
   one alarm only and was never cleared.
-- Two sensors of the same type, e.g. two temperature probes, no longer share one
-  entity.
+- **Entities are renamed:** the name of every reading now ends with the monitor's
+  object number, e.g. `temperature_33562`, so that two sensors of the same type
+  no longer share one entity. The old entities are removed from Home Assistant;
+  adapt dashboards and automations. The MQTT topics change the same way.
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
 - A monitor switched off and on again on the bridge's own subnet is noticed.

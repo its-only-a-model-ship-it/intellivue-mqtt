@@ -81,7 +81,14 @@ def test_availability_follows_the_monitor(monkeypatch: pytest.MonkeyPatch) -> No
             pass
 
         def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
-            yield {"kind": "numeric", "label": "spo2", "value": 97.0, "unit": "%", "valid": True}
+            yield {
+                "kind": "numeric",
+                "label": "spo2",
+                "handle": 7,
+                "value": 97.0,
+                "unit": "%",
+                "valid": True,
+            }
             if sessions:  # second session: SIGTERM arrives
                 cli._terminate(15, None)
 
@@ -98,7 +105,8 @@ def test_availability_follows_the_monitor(monkeypatch: pytest.MonkeyPatch) -> No
     status = [payload for topic, payload in broker.messages if topic == "intellivue/status"]
     # On connect, two sessions, close.
     assert status == ["offline", "online", "offline", "online", "offline", "offline"]
-    assert ("intellivue/0001/spo2", "97.0") in broker.messages
+    assert ("intellivue/0001/spo2_7", "97.0") in broker.messages
+    assert ("homeassistant/sensor/intellivue_0001_spo2/config", "") in broker.messages
 
 
 def test_invalid_configuration_is_reported(capsys: pytest.CaptureFixture[str]) -> None:

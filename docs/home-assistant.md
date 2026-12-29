@@ -85,20 +85,21 @@ never sent to another broker.
 
 | Entity | Meaning | Unit |
 | --- | --- | --- |
-| `heart_rate` | Heart rate (ECG) | bpm |
-| `respiration_rate` | Respiration rate | rpm |
-| `temperature` | Temperature | °C |
-| `nbp_systolic` / `nbp_diastolic` / `nbp_mean` | Non-invasive blood pressure | mmHg |
-| `spo2` | SpO₂ saturation | % |
-| `pulse_rate` | Pulse rate (from SpO₂) | bpm |
+| `heart_rate_<n>` | Heart rate (ECG) | bpm |
+| `respiration_rate_<n>` | Respiration rate | rpm |
+| `temperature_<n>` | Temperature | °C |
+| `nbp_systolic_<n>` / `nbp_diastolic_<n>` / `nbp_mean_<n>` | Non-invasive blood pressure | mmHg |
+| `spo2_<n>` | SpO₂ saturation | % |
+| `pulse_rate_<n>` | Pulse rate (from SpO₂) | bpm |
 | `patient_alarms` | All active patient alarms, or `no alarms`; `suspended` / `inhibited` while the monitor withholds them. `(latched)`: the cause is gone, but the alarm wasn't confirmed at the monitor yet | |
 | `technical_alarms` | All active technical alarms (e.g. leads off), or `no alarms` | |
 | `alarm_state` | `on`, `suspended` (alarms switched off at the monitor), `inhibited`, `silenced` (alarms confirmed at the monitor) or `latched` | |
 
 Any other signal the monitor reports appears under its own entity (unknown
-`SCADAType` codes are slugged automatically). If two sensors measure the same
-thing (e.g. two temperature probes), the first keeps the plain name and the
-other gets the monitor's object number appended, e.g. `temperature_33570`. A sensor
+`SCADAType` codes are slugged automatically).
+The name of every reading ends with the monitor's object number, shown as
+`<n>` above, e.g. `temperature_33562`. The monitor doesn't send names like
+"T1"; the number tells sensors of the same type apart. A sensor
 without a valid reading (e.g. a lead that came off) shows **unknown**. The
 device shows **unavailable** when the add-on stops or the monitor's connection
 is lost; a monitor which is switched off is noticed after about 130 s.
