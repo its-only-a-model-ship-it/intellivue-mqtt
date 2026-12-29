@@ -94,7 +94,9 @@ never sent to another broker.
 | `alarm_state` | `on`, `suspended` (alarms switched off at the monitor), `inhibited`, `silenced` (alarms confirmed at the monitor) or `latched` | |
 
 Any other signal the monitor reports appears under its own entity (unknown
-`SCADAType` codes are slugged automatically). A sensor
+`SCADAType` codes are slugged automatically). If two sensors measure the same
+thing (e.g. two temperature probes), the first keeps the plain name and the
+other gets the monitor's object number appended, e.g. `temperature_33570`. A sensor
 without a valid reading (e.g. a lead that came off) shows **unknown**. The
 device shows **unavailable** when the add-on stops or the monitor's connection
 is lost; a monitor which is switched off is noticed after about 130 s.

@@ -50,11 +50,12 @@ class Bridge:
         device_id = self._device_id(source)
         slug = sanitize_identifier(device_id)
         discovered: set[str] = set()
+        owners: dict[str, Any] = {}
 
         for sample in source.stream(duration=duration):
             kind = sample.get("kind")
             if kind == "numeric":
-                self._handle_numeric(sample, device_id, slug, discovered)
+                self._handle_numeric(sample, device_id, slug, discovered, owners)
             elif kind == "alarms":
                 self._handle_alarms(sample, device_id, slug, discovered)
 
@@ -68,13 +69,22 @@ class Bridge:
         device_id: str,
         slug: str,
         discovered: set[str],
+        owners: dict[str, Any],
     ) -> None:
+        # The label is derived from the SCADA type, which two sensors can share
+        # (e.g. two temperature probes). Only the handle tells them apart; the
+        # first one keeps the plain name.
+        label = str(sample["label"])
+        handle = sample.get("handle")
+        if owners.setdefault(label, handle) != handle:
+            label = f"{label}_{handle}"
+
         if sample.get("valid") and sample.get("value") is not None:
             payload = str(sample["value"])
         else:
             payload = PAYLOAD_NONE
         unit = short_unit(sample.get("unit"))
-        self._publish(str(sample["label"]), payload, unit, device_id, slug, discovered)
+        self._publish(label, payload, unit, device_id, slug, discovered)
 
     def _handle_alarms(
         self,

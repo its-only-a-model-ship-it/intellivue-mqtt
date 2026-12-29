@@ -94,3 +94,27 @@ def test_bridge_publishes_alarms_and_their_end() -> None:
         ("patient_alarms", "no alarms"),
     ]
     assert len(publisher.discoveries) == 3
+
+
+def test_bridge_keeps_sensors_of_the_same_type_apart() -> None:
+    class TwoProbes(FakeSource):
+        def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
+            for _ in range(2):
+                for handle, value in ((33562, 36.4), (33570, 22.1)):
+                    yield {
+                        "kind": "numeric",
+                        "label": "temperature",
+                        "handle": handle,
+                        "value": value,
+                        "valid": True,
+                    }
+
+    publisher = FakePublisher()
+    Bridge(publisher).run(TwoProbes())
+
+    prefix = "intellivue/0009fb0d348a/"
+    assert [(t.removeprefix(prefix), p) for t, p in publisher.states] == [
+        ("temperature", "36.4"),
+        ("temperature_33570", "22.1"),
+    ] * 2
+    assert len(publisher.discoveries) == 2

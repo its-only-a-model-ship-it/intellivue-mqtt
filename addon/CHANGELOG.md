@@ -14,6 +14,8 @@
   all active alarms and clear when they end, `alarm_state` tells whether alarms
   are switched off at the monitor. They replace the topic `alarm`, which held
   one alarm only and was never cleared.
+- Two sensors of the same type, e.g. two temperature probes, no longer share one
+  entity.
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
 - A monitor switched off and on again on the bridge's own subnet is noticed.
