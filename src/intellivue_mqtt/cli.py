@@ -93,8 +93,9 @@ def serve(cfg: Config, duration: float | None) -> int:
                 else:
                     source.associate()
                 log.info(
-                    "monitor associated (%s)",
+                    "monitor associated (%s); keep-alive timeout %.0f s",
                     (source.monitor or {}).get("model") or "unknown",
+                    source.keep_alive_time,
                 )
                 bridge.run(source, duration=duration)
         except KeyboardInterrupt:

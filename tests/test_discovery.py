@@ -36,6 +36,7 @@ def test_numeric_discovery_config() -> None:
     assert config["unique_id"] == "0009fb0d348a_heart_rate"
     assert config["state_topic"] == "intellivue/0009fb0d348a/heart_rate"
     assert config["unit_of_measurement"] == "bpm"
+    assert config["expire_after"] == 30
     assert config["device"]["identifiers"] == ["0009fb0d348a"]
     assert config["device"]["model"] == "M3046A"
     assert "availability_topic" not in config

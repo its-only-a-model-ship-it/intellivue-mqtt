@@ -45,21 +45,32 @@ class _TimeoutSocket:
         raise TimeoutError
 
 
+def test_numeric_sample_updates_last_data() -> None:
+    source = MonitorSource("udp", timeout=1.0)
+    assert source._last_data is None
+    source._numeric_sample(None, 1234, 0.0, _make_value("NOM_ECG_CARD_BEAT_RATE", 0, 72.0))
+    assert source._last_data is not None
+
+
 def test_stale_after_none_before_association() -> None:
     source = MonitorSource("udp", timeout=1.0)
     assert source._stale_after() is None
 
 
-def test_stale_after_twice_keep_alive_time() -> None:
+def test_stale_after_fixed_after_association() -> None:
     source = MonitorSource("udp", timeout=1.0)
     source.keep_alive_time = 10.0
-    assert source._stale_after() == 20.0
+    assert source._stale_after() == 30.0
 
 
 def test_liveness_socket_raises_oserror_when_stale() -> None:
     gone: list[float] = []
-    sock = _LivenessSocket(_TimeoutSocket(), stale_after=lambda: 10.0, on_gone=gone.append)
-    sock._last_seen = time.monotonic() - 30.0  # 30 s of silence
+    sock = _LivenessSocket(
+        _TimeoutSocket(),
+        stale_after=lambda: 30.0,
+        last_data=lambda: time.monotonic() - 60.0,  # 60 s since last sample
+        on_gone=gone.append,
+    )
 
     with pytest.raises(OSError):
         sock.receive()
@@ -68,7 +79,26 @@ def test_liveness_socket_raises_oserror_when_stale() -> None:
 
 def test_liveness_socket_reraises_timeout_when_fresh() -> None:
     gone: list[float] = []
-    sock = _LivenessSocket(_TimeoutSocket(), stale_after=lambda: 10.0, on_gone=gone.append)
+    sock = _LivenessSocket(
+        _TimeoutSocket(),
+        stale_after=lambda: 30.0,
+        last_data=lambda: time.monotonic(),  # data just arrived
+        on_gone=gone.append,
+    )
+
+    with pytest.raises(TimeoutError):
+        sock.receive()
+    assert gone == []
+
+
+def test_liveness_socket_ignores_before_first_sample() -> None:
+    gone: list[float] = []
+    sock = _LivenessSocket(
+        _TimeoutSocket(),
+        stale_after=lambda: 30.0,
+        last_data=lambda: None,  # no sample decoded yet
+        on_gone=gone.append,
+    )
 
     with pytest.raises(TimeoutError):
         sock.receive()
@@ -77,8 +107,12 @@ def test_liveness_socket_reraises_timeout_when_fresh() -> None:
 
 def test_liveness_socket_disabled_reraises_timeout() -> None:
     gone: list[float] = []
-    sock = _LivenessSocket(_TimeoutSocket(), stale_after=lambda: 0.0, on_gone=gone.append)
-    sock._last_seen = time.monotonic() - 30.0
+    sock = _LivenessSocket(
+        _TimeoutSocket(),
+        stale_after=lambda: 30.0,
+        last_data=lambda: time.monotonic() - 60.0,
+        on_gone=gone.append,
+    )
     sock.disable()
 
     with pytest.raises(TimeoutError):

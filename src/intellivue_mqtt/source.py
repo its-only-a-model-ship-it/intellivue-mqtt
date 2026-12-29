@@ -23,12 +23,12 @@ DEFAULT_DATA_PORT = 24105
 
 
 class _LivenessSocket:
-    """Wrap intellipy's UDP socket to notice a monitor that has gone silent.
+    """Wrap intellipy's UDP socket to notice a monitor that stops sending data.
 
-    The monitor aborts the association if it hears nothing for
-    ``keep_alive_time`` seconds. The bridge inverts that rule: if it hears
-    nothing for twice as long, the monitor is unreachable, so :meth:`receive`
-    raises :class:`OSError`. intellipy's ``stream`` loop treats a non-timeout
+    ``last_data`` returns the time of the last *decoded sample*, not the last
+    packet: a monitor whose network is still up can keep broadcasting its
+    connect indication while producing no measurements, and only actual data
+    proves it is still alive. intellipy's ``stream`` loop treats a non-timeout
     ``OSError`` as "stop streaming", handing control back to the reconnecting
     service loop.
     """
@@ -37,27 +37,28 @@ class _LivenessSocket:
         self,
         socket: Any,
         stale_after: Callable[[], float | None],
+        last_data: Callable[[], float | None],
         on_gone: Callable[[float], None],
     ) -> None:
         self._socket = socket
         self._stale_after = stale_after
+        self._last_data = last_data
         self._on_gone = on_gone
         self._enabled = True
-        self._last_seen = time.monotonic()
 
     def receive(self) -> Any:
         try:
-            data = self._socket.receive()
+            return self._socket.receive()
         except TimeoutError:
             if self._enabled:
                 stale_after = self._stale_after()
-                silent_for = time.monotonic() - self._last_seen
-                if stale_after is not None and silent_for > stale_after:
-                    self._on_gone(silent_for)
-                    raise OSError("monitor stopped sending data") from None
+                last_data = self._last_data()
+                if stale_after is not None and last_data is not None:
+                    silent_for = time.monotonic() - last_data
+                    if silent_for > stale_after:
+                        self._on_gone(silent_for)
+                        raise OSError("monitor stopped sending data") from None
             raise
-        self._last_seen = time.monotonic()
-        return data
 
     def disable(self) -> None:
         """Stop detecting silence while the association is being torn down."""
@@ -98,7 +99,10 @@ class MonitorSource(IntellivueClient):
             device=device,
             request_enumerations=request_enumerations,
         )
-        self.socket = _LivenessSocket(self.socket, self._stale_after, self._on_monitor_gone)
+        self._last_data: float | None = None
+        self.socket = _LivenessSocket(
+            self.socket, self._stale_after, self._last_data_time, self._on_monitor_gone
+        )
 
     def __enter__(self) -> Self:
         return self
@@ -109,14 +113,19 @@ class MonitorSource(IntellivueClient):
         super().close()
 
     def _stale_after(self) -> float | None:
-        """Seconds of silence after which the monitor is considered gone.
+        """Seconds without data after which the monitor is considered gone.
 
         ``None`` before association (``keep_alive_time`` stays 0 until the
-        monitor negotiates it); afterwards, twice the association timeout.
+        monitor negotiates it). The monitor sends numerics about once a second,
+        so 30 s of silence is decisive without tripping on a slow poll.
         """
         if self.keep_alive_time <= 0:
             return None
-        return self.keep_alive_time * 2
+        return 30.0
+
+    def _last_data_time(self) -> float | None:
+        """When the monitor last sent a decoded sample, or ``None`` if never."""
+        return self._last_data
 
     def _on_monitor_gone(self, silent_for: float) -> None:
         log.warning("monitor stopped sending data (%.0f s silent); reconnecting", silent_for)
@@ -128,6 +137,7 @@ class MonitorSource(IntellivueClient):
         timestamp: float,
         value: dict[str, Any],
     ) -> dict[str, Any]:
+        self._last_data = time.monotonic()
         sample: dict[str, Any] = super()._numeric_sample(label, handle, timestamp, value)
         scada = value.get("SCADAType")
         sample["label"] = scada_label(scada)
