@@ -16,6 +16,8 @@ host = "192.168.30.10"
 port = 1883
 username = ""          # optional; empty = no authentication
 password = ""          # optional
+# tls = true           # the port is then usually 8883
+# ca_cert = "/etc/intellivue-mqtt/ca.crt"
 discovery_prefix = "homeassistant"
 availability_topic = "intellivue/status"
 
@@ -36,6 +38,8 @@ reconnect_delay = 5.0
 | `port` | `1883` | MQTT broker port |
 | `username` | — | Broker username (optional) |
 | `password` | — | Broker password (optional) |
+| `tls` | `false` | Encrypt the connection; the broker's certificate and host name are verified. Set `port` too, usually `8883` |
+| `ca_cert` | — | CA certificate (PEM) which signed the broker's; default: the system's CAs |
 | `discovery_prefix` | `homeassistant` | HA MQTT discovery prefix |
 | `availability_topic` | `intellivue/status` | `online` while data from the monitor is flowing, else `offline` (also the Last Will) |
 
@@ -56,7 +60,8 @@ Every `[mqtt]` and `[monitor]` key has a matching variable, uppercased and
 prefixed with `INTELLIVUE_`:
 
 - `INTELLIVUE_MQTT_HOST`, `INTELLIVUE_MQTT_PORT`, `INTELLIVUE_MQTT_USERNAME`,
-  `INTELLIVUE_MQTT_PASSWORD`, `INTELLIVUE_MQTT_DISCOVERY_PREFIX`,
+  `INTELLIVUE_MQTT_PASSWORD`, `INTELLIVUE_MQTT_TLS`, `INTELLIVUE_MQTT_CA_CERT`,
+  `INTELLIVUE_MQTT_DISCOVERY_PREFIX`,
   `INTELLIVUE_MQTT_AVAILABILITY_TOPIC`
 - `INTELLIVUE_MONITOR_HOST`, `INTELLIVUE_MONITOR_PORT`, `INTELLIVUE_MONITOR_BIND_HOST`,
   `INTELLIVUE_MONITOR_BIND_PORT`, `INTELLIVUE_MONITOR_TIMEOUT`,

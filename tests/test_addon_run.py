@@ -130,3 +130,24 @@ def test_no_service(tmp_path: Path, supervisor: Supervisor) -> None:
     assert env["INTELLIVUE_MQTT_HOST"] == "localhost"
     assert env["INTELLIVUE_MQTT_USERNAME"] == ""
     assert "no MQTT service from the Supervisor" in log
+
+
+def test_tls_is_off_by_default(tmp_path: Path, supervisor: Supervisor) -> None:
+    env, _ = run(tmp_path, supervisor)
+    assert env["INTELLIVUE_MQTT_TLS"] == "false"
+    assert env["INTELLIVUE_MQTT_CA_CERT"] == ""
+
+
+@pytest.mark.parametrize(
+    ("name", "path"), [("ca.crt", "/ssl/ca.crt"), ("/ssl/my/ca.crt", "/ssl/my/ca.crt"), ("", "")]
+)
+def test_tls_options(tmp_path: Path, supervisor: Supervisor, name: str, path: str) -> None:
+    env, _ = run(tmp_path, supervisor, mqtt_host="broker.example", mqtt_tls=True, mqtt_ca_cert=name)
+    assert env["INTELLIVUE_MQTT_TLS"] == "true"
+    assert env["INTELLIVUE_MQTT_CA_CERT"] == path
+
+
+def test_tls_from_supervisor(tmp_path: Path, supervisor: Supervisor) -> None:
+    supervisor.service = {"host": "broker.example", "port": 8883, "ssl": True}
+    env, _ = run(tmp_path, supervisor)
+    assert env["INTELLIVUE_MQTT_TLS"] == "true"

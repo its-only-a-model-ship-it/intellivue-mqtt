@@ -6,6 +6,8 @@ host = "192.168.30.10"        # MQTT broker (Home Assistant / Mosquitto)
 port = 1883
 username = ""                  # optional; empty means no authentication
 password = ""                  # optional
+# tls = true                   # encrypt; the port is then usually 8883
+# ca_cert = "/etc/intellivue-mqtt/ca.crt"  # for a private CA
 discovery_prefix = "homeassistant"
 availability_topic = "intellivue/status"
 

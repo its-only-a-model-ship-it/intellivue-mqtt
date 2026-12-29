@@ -19,6 +19,7 @@
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
 - A monitor switched off and on again on the bridge's own subnet is noticed.
+- Optional TLS for a broker on another machine: `mqtt_tls` and `mqtt_ca_cert`.
 - Invalid settings are reported with a clear message.
 
 ## 0.1.5 (2026-12-29)

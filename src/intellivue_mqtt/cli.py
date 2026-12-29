@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mqtt-port", type=int)
     parser.add_argument("--mqtt-username")
     parser.add_argument("--mqtt-password")
+    parser.add_argument("--mqtt-tls", action="store_true", default=None, help="encrypt with TLS")
+    parser.add_argument("--mqtt-ca-cert", help="CA certificate (PEM) which signed the broker's")
     parser.add_argument("--discovery-prefix")
     parser.add_argument("--bind-host")
     parser.add_argument("--bind-port", type=int)
@@ -53,6 +55,10 @@ def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
         mqtt = replace(mqtt, username=args.mqtt_username)
     if args.mqtt_password is not None:
         mqtt = replace(mqtt, password=args.mqtt_password)
+    if args.mqtt_tls is not None:
+        mqtt = replace(mqtt, tls=args.mqtt_tls)
+    if args.mqtt_ca_cert is not None:
+        mqtt = replace(mqtt, ca_cert=args.mqtt_ca_cert)
     if args.discovery_prefix is not None:
         mqtt = replace(mqtt, discovery_prefix=args.discovery_prefix)
     if args.bind_host is not None:
@@ -86,6 +92,8 @@ def serve(cfg: Config, duration: float | None) -> int:
         password=cfg.mqtt.password,
         discovery_prefix=cfg.mqtt.discovery_prefix,
         availability_topic=cfg.mqtt.availability_topic,
+        tls=cfg.mqtt.tls,
+        ca_cert=cfg.mqtt.ca_cert,
     )
     try:
         publisher.connect()

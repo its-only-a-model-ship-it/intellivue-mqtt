@@ -43,6 +43,8 @@ def test_env_overrides_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     [
         "[mqtt]\nport = 0",
         "[monitor]\nport = 65536",
+        "[mqtt]\ntls = 'maybe'",
+        "[mqtt]\nca_cert = '/etc/ssl/ca.crt'",
         "[monitor]\ntimeout = 0",
         "[monitor]\ntimeout = nan",
         "[monitor]\nreconnect_delay = -1",
@@ -57,3 +59,9 @@ def test_validate_rejects(tmp_path: Path, text: str) -> None:
 
 def test_validate_accepts_defaults() -> None:
     validate(load_config())
+
+
+def test_tls_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert load_config().mqtt.tls is False
+    monkeypatch.setenv("INTELLIVUE_MQTT_TLS", "true")
+    assert load_config().mqtt.tls is True

@@ -34,6 +34,9 @@ mqtt_from_supervisor() {
         host=localhost
     else
         INTELLIVUE_MQTT_PORT="$(jq -r '.port // 1883' <<<"$reply")"
+        if [ "$(jq -r '.ssl // false' <<<"$reply")" = true ]; then
+            INTELLIVUE_MQTT_TLS=true
+        fi
     fi
     INTELLIVUE_MQTT_HOST="$host"
     INTELLIVUE_MQTT_USERNAME="$(jq -r '.username // empty' <<<"$reply")"
@@ -46,6 +49,10 @@ if [ -f "$OPTIONS" ]; then
     export INTELLIVUE_MQTT_PORT="$(jq -r '.mqtt_port // 1883' "$OPTIONS")"
     export INTELLIVUE_MQTT_USERNAME="$(jq -r '.mqtt_username // empty' "$OPTIONS")"
     export INTELLIVUE_MQTT_PASSWORD="$(jq -r '.mqtt_password // empty' "$OPTIONS")"
+    export INTELLIVUE_MQTT_TLS="$(jq -r '.mqtt_tls // false' "$OPTIONS")"
+    # A file name is relative to Home Assistant's /ssl folder.
+    export INTELLIVUE_MQTT_CA_CERT="$(jq -r '.mqtt_ca_cert // empty
+        | if startswith("/") or . == "" then . else "/ssl/" + . end' "$OPTIONS")"
     export INTELLIVUE_MQTT_DISCOVERY_PREFIX="$(jq -r '.discovery_prefix // "homeassistant"' "$OPTIONS")"
     export INTELLIVUE_MONITOR_HOST="$(jq -r '.monitor_host // empty' "$OPTIONS")"
     export INTELLIVUE_MONITOR_PORT="$(jq -r '.monitor_port // 24105' "$OPTIONS")"

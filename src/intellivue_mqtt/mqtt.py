@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import ssl
+import sys
 import threading
 from typing import Any
 
@@ -36,6 +38,8 @@ class MqttPublisher:
         password: str | None = None,
         discovery_prefix: str = "homeassistant",
         availability_topic: str = "intellivue/status",
+        tls: bool = False,
+        ca_cert: str | None = None,
     ) -> None:
         self._host = host
         self._port = port
@@ -53,6 +57,9 @@ class MqttPublisher:
         self._unreachable_logged = False
         if username is not None:
             self._client.username_pw_set(username, password)
+        if tls:
+            # Verifies the broker's certificate and host name.
+            self._client.tls_set_context(ssl.create_default_context(cafile=ca_cert))
 
     def _on_connect(
         self,
@@ -80,9 +87,10 @@ class MqttPublisher:
         if not self._unreachable_logged:
             self._unreachable_logged = True
             log.warning(
-                "MQTT broker %s:%d unreachable; retrying in the background",
+                "MQTT broker %s:%d unreachable (%s); retrying in the background",
                 self._host,
                 self._port,
+                sys.exc_info()[1],  # paho calls this from its except clause
             )
 
     def _on_disconnect(

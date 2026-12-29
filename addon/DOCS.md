@@ -23,6 +23,11 @@ M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
   port on the host.
 - **`mqtt_username` / `mqtt_password`** — only for another broker, or to use a login of
   your own with the Mosquitto add-on.
+- **`mqtt_tls`** — encrypt the connection to another broker. Set `mqtt_port` too,
+  usually `8883`. Not needed for the Mosquitto add-on: that connection doesn't
+  leave the machine.
+- **`mqtt_ca_cert`** — CA certificate for a broker with a private CA: a file in
+  Home Assistant's `/ssl` folder, e.g. `ca.crt`.
 - **`discovery_prefix`** — HA MQTT discovery prefix (default `homeassistant`).
 - **`monitor_host`** — monitor IP for direct-connect (empty = broadcast discovery).
 - **`monitor_port`** — monitor data port (default `24105`).

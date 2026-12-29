@@ -48,6 +48,8 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 | `mqtt_host` | *(empty)* | Empty: the Mosquitto add-on, with the login from Home Assistant. Set it only for another broker. |
 | `mqtt_port` | `1883` | Broker port; for the Mosquitto add-on, its port on the host. |
 | `mqtt_username` / `mqtt_password` | *(empty)* | Only for another broker, or for a login of your own. |
+| `mqtt_tls` | `true` | Encrypt the connection to another broker (`mqtt_port` is then usually `8883`). Not needed for the Mosquitto add-on. |
+| `mqtt_ca_cert` | `ca.crt` | Private CA of the broker, a file in Home Assistant's `/ssl` folder. |
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
 | `monitor_host` | `192.168.60.20` | Monitor IP for **direct-connect** (required when the monitor is on a different subnet). Leave empty to auto-discover via UDP broadcast (only works on the monitor's own subnet). |
 | `monitor_port` | `24105` | Monitor data port (Philips default). |
@@ -107,6 +109,7 @@ is lost; a monitor which is switched off is noticed after about 130 s.
 | --- | --- | --- |
 | `no MQTT service from the Supervisor` | Mosquitto add-on missing or not running | Install or start it, then restart this add-on. |
 | `MQTT broker … unreachable` | Mosquitto not running, or wrong `mqtt_host` / `mqtt_port` | Check Mosquitto is running and its port on the host. |
+| `… unreachable (… certificate verify failed …)` | The broker's certificate isn't trusted, or is for another host name | Set `mqtt_ca_cert`, and use the name in the certificate as `mqtt_host`. |
 | `MQTT broker … refused the connection` | Wrong login | Clear `mqtt_username` and `mqtt_password` to use the one from Home Assistant, or correct them. |
 | `could not associate with the monitor` / `monitor connection failed` | Can't reach the monitor | Ensure `monitor_host` is set and the HA→monitor path allows **UDP 24105**. |
 | Sensors stay `unknown` | No patient/sensors attached | Expected — attach leads, an SpO₂ clip, or a cuff. |

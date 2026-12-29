@@ -11,6 +11,9 @@ host_network: true
 init: false
 services:
   - mqtt:want
+map:
+  - type: ssl
+    read_only: true
 options:
   mqtt_port: 1883
   discovery_prefix: homeassistant
@@ -22,6 +25,8 @@ schema:
   mqtt_port: port
   mqtt_username: str?
   mqtt_password: password?
+  mqtt_tls: bool?
+  mqtt_ca_cert: str?
   discovery_prefix: str
   monitor_host: str
   monitor_port: port

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import os
+import ssl
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,8 @@ class MqttConfig:
     password: str | None = None
     discovery_prefix: str = "homeassistant"
     availability_topic: str = "intellivue/status"
+    tls: bool = False
+    ca_cert: str | None = None  # None -> the system's CA certificates
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,17 @@ def _float(value: Any) -> float:
     return float(value)
 
 
+def _bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(f"{value!r} is neither true nor false")
+
+
 def load_config(path: str | Path | None = None) -> Config:
     """Load configuration from an optional TOML file and the environment."""
     raw: dict[str, Any] = {}
@@ -100,6 +114,8 @@ def load_config(path: str | Path | None = None) -> Config:
                 "intellivue/status",
             )
         ),
+        tls=_bool(_pick(_env("mqtt", "tls"), mqtt_raw.get("tls"), False)),
+        ca_cert=_opt_str(_pick(_env("mqtt", "ca_cert"), mqtt_raw.get("ca_cert"), None)),
     )
 
     monitor = MonitorConfig(
@@ -127,6 +143,13 @@ def validate(cfg: Config) -> None:
     ):
         if not 1 <= port <= 65535:
             raise ValueError(f"{name} must be between 1 and 65535, not {port}")
+    if cfg.mqtt.ca_cert:
+        if not cfg.mqtt.tls:
+            raise ValueError("mqtt.ca_cert is set, but mqtt.tls is off")
+        try:
+            ssl.create_default_context(cafile=cfg.mqtt.ca_cert)
+        except OSError as err:
+            raise ValueError(f"mqtt.ca_cert {cfg.mqtt.ca_cert}: {err}") from err
     if not (math.isfinite(cfg.monitor.timeout) and cfg.monitor.timeout > 0):
         raise ValueError(f"monitor.timeout must be positive, not {cfg.monitor.timeout}")
     if not (math.isfinite(cfg.monitor.reconnect_delay) and cfg.monitor.reconnect_delay >= 0):
