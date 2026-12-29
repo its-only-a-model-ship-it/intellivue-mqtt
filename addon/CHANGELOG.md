@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A sensor code or unit unknown to the protocol library no longer interrupts
+  the data.
+
 ## 0.1.5 (2026-12-29)
 
 - Drop the pre-built image and build locally again: Home Assistant did not

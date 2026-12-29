@@ -26,3 +26,7 @@ def test_unknown_scada_falls_back_to_slug() -> None:
 
 def test_none_scada_is_unknown() -> None:
     assert scada_label(None) == "unknown"
+
+
+def test_code_unknown_to_the_codec() -> None:
+    assert scada_label(0xFEDC) == "scada_fedc"

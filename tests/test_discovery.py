@@ -21,6 +21,7 @@ def test_short_unit() -> None:
     assert short_unit("°C ( degree-celsius )") == "°C"
     assert short_unit("mmHg ( mm mercury )") == "mmHg"
     assert short_unit(None) is None
+    assert short_unit(0xFEDC) is None  # unknown to the codec
 
 
 def test_numeric_discovery_config() -> None:

@@ -36,13 +36,16 @@ SCADA_LABELS: dict[str, str] = {
 }
 
 
-def scada_label(scada_type: str | None) -> str:
+def scada_label(scada_type: str | int | None) -> str:
     """Return a stable snake_case label for a ``SCADAType`` code.
 
     Known vital-sign codes map to friendly names; anything else falls back to
     the code with its ``NOM_`` prefix stripped (``NOM_FOO_BAR`` -> ``foo_bar``),
-    so an unknown signal is never silently dropped.
+    so an unknown signal is never silently dropped. The codec leaves a code
+    missing from its own table as an integer, which becomes ``scada_<hex>``.
     """
+    if isinstance(scada_type, int):
+        return f"scada_{scada_type:04x}"
     if not scada_type:
         return "unknown"
     if scada_type in SCADA_LABELS:

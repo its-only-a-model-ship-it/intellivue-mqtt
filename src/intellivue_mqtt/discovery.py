@@ -18,9 +18,12 @@ def state_topic(device_id: str, label: str) -> str:
     return f"intellivue/{sanitize_identifier(device_id)}/{label}"
 
 
-def short_unit(unit: str | None) -> str | None:
-    """Trim a verbose 11073 unit to its short symbol (``"bpm (...)"`` -> ``"bpm"``)."""
-    if not unit:
+def short_unit(unit: str | int | None) -> str | None:
+    """Trim a verbose 11073 unit to its short symbol (``"bpm (...)"`` -> ``"bpm"``).
+
+    The codec leaves a unit it does not know as an integer: no unit.
+    """
+    if not isinstance(unit, str):
         return None
     return unit.split(" (", 1)[0].strip() or None
 
