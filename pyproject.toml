@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "intellivue-mqtt"
-version = "0.1.2"
+version = "0.1.3"
 description = "Bridge a Philips IntelliVue (M3046A) patient monitor to MQTT for Home Assistant."
 readme = "README.md"
 requires-python = ">=3.11"

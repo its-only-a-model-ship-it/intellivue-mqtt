@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 (2026-12-29)
+
+- The bridge now notices a monitor that stops sending measurements (not just
+  one that stops sending packets) and re-associates when it comes back.
+- Home Assistant marks each sensor unavailable after 30 s without an update,
+  so a powered-off monitor no longer leaves stale values on screen.
+- The add-on ships as a pre-built image for `amd64` and `aarch64`, so updates
+  are a quick pull instead of a local rebuild.
+- The log shows the negotiated keep-alive timeout when the monitor associates.
+
 ## 0.1.2 (2026-12-29)
 
 - The bridge notices when the monitor stops sending data and re-associates, so
