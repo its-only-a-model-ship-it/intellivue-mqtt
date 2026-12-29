@@ -7,6 +7,7 @@ layers its flags on top.
 
 from __future__ import annotations
 
+import math
 import os
 import tomllib
 from dataclasses import dataclass
@@ -115,3 +116,20 @@ def load_config(path: str | Path | None = None) -> Config:
     )
 
     return Config(mqtt=mqtt, monitor=monitor)
+
+
+def validate(cfg: Config) -> None:
+    """Raise :class:`ValueError` for settings which can't work."""
+    for name, port in (
+        ("mqtt.port", cfg.mqtt.port),
+        ("monitor.port", cfg.monitor.port),
+        ("monitor.bind_port", cfg.monitor.bind_port),
+    ):
+        if not 1 <= port <= 65535:
+            raise ValueError(f"{name} must be between 1 and 65535, not {port}")
+    if not (math.isfinite(cfg.monitor.timeout) and cfg.monitor.timeout > 0):
+        raise ValueError(f"monitor.timeout must be positive, not {cfg.monitor.timeout}")
+    if not (math.isfinite(cfg.monitor.reconnect_delay) and cfg.monitor.reconnect_delay >= 0):
+        raise ValueError(
+            f"monitor.reconnect_delay must not be negative, not {cfg.monitor.reconnect_delay}"
+        )

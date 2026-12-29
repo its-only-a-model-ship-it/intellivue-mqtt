@@ -5,14 +5,16 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import signal
 import sys
 import time
 from dataclasses import replace
+from types import FrameType
 
 from intellipy.client import AssociationError
 
 from intellivue_mqtt.bridge import Bridge
-from intellivue_mqtt.config import Config, load_config
+from intellivue_mqtt.config import Config, load_config, validate
 from intellivue_mqtt.mqtt import MqttPublisher
 from intellivue_mqtt.source import MonitorSource
 
@@ -66,6 +68,15 @@ def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
     return Config(mqtt=mqtt, monitor=monitor)
 
 
+def _terminate(signum: int, frame: FrameType | None) -> None:
+    """Shut down on SIGTERM as on Ctrl-C.
+
+    Needed in a container, where the bridge is PID 1: the kernel drops signals
+    to PID 1 which it has no handler for.
+    """
+    raise KeyboardInterrupt
+
+
 def serve(cfg: Config, duration: float | None) -> int:
     """Run the bridge, reconnecting to the monitor if the association drops."""
     publisher = MqttPublisher(
@@ -76,46 +87,58 @@ def serve(cfg: Config, duration: float | None) -> int:
         discovery_prefix=cfg.mqtt.discovery_prefix,
         availability_topic=cfg.mqtt.availability_topic,
     )
-    publisher.connect()
-
-    bridge = Bridge(publisher, availability_topic=cfg.mqtt.availability_topic)
-
-    while True:
-        try:
-            with MonitorSource(
-                "udp",
-                port_address=cfg.monitor.bind_host,
-                port_number=cfg.monitor.bind_port,
-                timeout=cfg.monitor.timeout,
-            ) as source:
-                if cfg.monitor.host:
-                    source.associate_direct(cfg.monitor.host, cfg.monitor.port)
-                else:
-                    source.associate()
-                log.info(
-                    "monitor associated (%s); keep-alive timeout %.0f s",
-                    (source.monitor or {}).get("model") or "unknown",
-                    source.keep_alive_time,
-                )
-                bridge.run(source, duration=duration)
-        except KeyboardInterrupt:
-            log.info("interrupted")
-            break
-        except AssociationError as err:
-            # The monitor refused or never answered the association handshake.
-            # This is a normal, self-healing transient (e.g. the monitor still
-            # holds a session from an unclean shutdown), so report it as a
-            # single friendly line rather than an error with a traceback.
-            log.warning("could not associate with the monitor: %s", err)
-        except Exception:
-            log.exception("monitor stream failed")
-        if duration is not None:
-            break
-        log.info("reconnecting to monitor in %.1f s", cfg.monitor.reconnect_delay)
-        time.sleep(cfg.monitor.reconnect_delay)
-
-    publisher.close()
+    try:
+        publisher.connect()
+        bridge = Bridge(publisher, availability_topic=cfg.mqtt.availability_topic)
+        while True:
+            _run_session(cfg, publisher, bridge, duration)
+            if duration is not None:
+                break
+            log.info("reconnecting to monitor in %.1f s", cfg.monitor.reconnect_delay)
+            time.sleep(cfg.monitor.reconnect_delay)
+    except KeyboardInterrupt:
+        log.info("interrupted")
+    finally:
+        publisher.close()
     return 0
+
+
+def _run_session(
+    cfg: Config, publisher: MqttPublisher, bridge: Bridge, duration: float | None
+) -> None:
+    """Associate with the monitor and publish until the association ends."""
+    try:
+        with MonitorSource(
+            "udp",
+            port_address=cfg.monitor.bind_host,
+            port_number=cfg.monitor.bind_port,
+            timeout=cfg.monitor.timeout,
+        ) as source:
+            if cfg.monitor.host:
+                source.associate_direct(cfg.monitor.host, cfg.monitor.port)
+            else:
+                source.associate()
+            log.info(
+                "monitor associated (%s); keep-alive timeout %.0f s",
+                (source.monitor or {}).get("model") or "unknown",
+                source.keep_alive_time,
+            )
+            publisher.set_available(True)
+            try:
+                bridge.run(source, duration=duration)
+            finally:
+                publisher.set_available(False)
+    except AssociationError as err:
+        # The monitor refused or never answered the association handshake.
+        # This is a normal, self-healing transient (e.g. the monitor still
+        # holds a session from an unclean shutdown), so report it as a
+        # single friendly line rather than an error with a traceback.
+        log.warning("could not associate with the monitor: %s", err)
+    except OSError as err:
+        # Network trouble: no route, a name which doesn't resolve, port in use.
+        log.warning("monitor connection failed: %s", err)
+    except Exception:
+        log.exception("monitor stream failed")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -126,7 +149,12 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
-    cfg = _apply_cli_overrides(load_config(args.config), args)
+    try:
+        cfg = _apply_cli_overrides(load_config(args.config), args)
+        validate(cfg)
+    except (OSError, ValueError) as err:
+        print(f"error: invalid configuration: {err}", file=sys.stderr)
+        return 2
     if not cfg.mqtt.host:
         print(
             "error: an MQTT broker host is required "
@@ -135,4 +163,5 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    signal.signal(signal.SIGTERM, _terminate)
     return serve(cfg, args.duration)

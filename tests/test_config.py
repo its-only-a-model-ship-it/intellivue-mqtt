@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from intellivue_mqtt.config import load_config
+from intellivue_mqtt.config import load_config, validate
 
 
 def test_defaults() -> None:
@@ -36,3 +36,24 @@ def test_env_overrides_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     cfg = load_config(path)
     assert cfg.mqtt.host == "env-host"
     assert cfg.mqtt.port == 1234
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[mqtt]\nport = 0",
+        "[monitor]\nport = 65536",
+        "[monitor]\ntimeout = 0",
+        "[monitor]\ntimeout = nan",
+        "[monitor]\nreconnect_delay = -1",
+    ],
+)
+def test_validate_rejects(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(text)
+    with pytest.raises(ValueError):
+        validate(load_config(path))
+
+
+def test_validate_accepts_defaults() -> None:
+    validate(load_config())

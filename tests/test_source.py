@@ -1,6 +1,7 @@
 import time
 
 import pytest
+from intellipy.client import IntellivueClient
 
 from intellivue_mqtt.source import MonitorSource, _LivenessSocket
 
@@ -84,3 +85,30 @@ def test_liveness_socket_disabled_reraises_timeout() -> None:
     with pytest.raises(TimeoutError):
         sock.receive()
     assert gone == []
+
+
+class _IndicationSocket:
+    """A fake socket receiving a restarted monitor's connect indication."""
+
+    def receive(self) -> bytes:
+        return b"\x00\x00\x01\x00rest"
+
+
+def test_connect_indication_is_no_sign_of_life() -> None:
+    gone: list[float] = []
+    sock = _LivenessSocket(_IndicationSocket(), stale_after=lambda: 130.0, on_gone=gone.append)
+    assert sock.receive()
+    sock._last_seen = time.monotonic() - 200.0
+    with pytest.raises(OSError):
+        sock.receive()
+    assert gone
+
+
+def test_reads_do_not_block_past_the_keep_alive(monkeypatch: pytest.MonkeyPatch) -> None:
+    def complete(self: IntellivueClient) -> None:
+        self.keep_alive_time = 10.0
+
+    monkeypatch.setattr(IntellivueClient, "_complete_association", complete)
+    source = MonitorSource("udp", timeout=25.0)
+    source._complete_association()
+    assert source.socket.timeout == pytest.approx(10 / 3)

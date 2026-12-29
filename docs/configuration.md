@@ -37,7 +37,7 @@ reconnect_delay = 5.0
 | `username` | — | Broker username (optional) |
 | `password` | — | Broker password (optional) |
 | `discovery_prefix` | `homeassistant` | HA MQTT discovery prefix |
-| `availability_topic` | `intellivue/status` | LWT topic marking the bridge online/offline |
+| `availability_topic` | `intellivue/status` | `online` while data from the monitor is flowing, else `offline` (also the Last Will) |
 
 ### `[monitor]`
 

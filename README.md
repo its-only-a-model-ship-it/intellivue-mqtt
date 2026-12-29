@@ -18,7 +18,8 @@ auto-discovery. Sensors appear as a single "Philips M3046A" device.
 - Numerics (HR, respiration, temperature, NBP systolic/diastolic/mean, SpO₂,
   pulse rate, …) and alarms.
 - Home Assistant MQTT auto-discovery (device + sensors, retained config).
-- Availability via MQTT Last Will (`online`/`offline`).
+- Availability (`online`/`offline`): follows the monitor's connection, with an
+  MQTT Last Will for crashes.
 - Config via TOML file and/or environment variables.
 - Runs as a long-lived service: reconnects to the monitor and broker
   automatically.

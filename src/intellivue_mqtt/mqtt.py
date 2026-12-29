@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import threading
 from typing import Any
 
 import paho.mqtt.client as mqtt
-from paho.mqtt.enums import CallbackAPIVersion, MQTTErrorCode
+from paho.mqtt.enums import CallbackAPIVersion
 
 log = logging.getLogger(__name__)
 
@@ -17,9 +19,12 @@ class MqttPublisher:
 
     State values are published with QoS 0 (ephemeral; dropped while the broker
     is unreachable). Discovery configs are published with QoS 1 + retain so they
-    are delivered once the broker returns and survive restarts. A Last Will and
-    Testament marks the bridge offline if it crashes; an ``on_connect`` callback
-    marks it online again.
+    are delivered once the broker returns and survive restarts.
+
+    The availability topic says whether live data is flowing: "online" only
+    while the monitor is associated (:meth:`set_available`). A Last Will and
+    Testament covers a crash; ``on_connect`` restores the current state after
+    a reconnect to the broker.
     """
 
     def __init__(
@@ -40,6 +45,12 @@ class MqttPublisher:
         self._client.reconnect_delay_set(min_delay=1, max_delay=30)
         self._client.will_set(availability_topic, payload="offline", qos=1, retain=True)
         self._client.on_connect = self._on_connect
+        self._client.on_connect_fail = self._on_connect_fail
+        self._client.on_disconnect = self._on_disconnect
+        # Set by the service loop, read by paho's network thread.
+        self._lock = threading.Lock()
+        self._available = False
+        self._unreachable_logged = False
         if username is not None:
             self._client.username_pw_set(username, password)
 
@@ -60,20 +71,48 @@ class MqttPublisher:
             )
             return
         log.info("connected to MQTT broker %s:%d", self._host, self._port)
-        client.publish(self._availability_topic, "online", qos=1, retain=True)
+        self._unreachable_logged = False
+        with self._lock:
+            self._publish_availability(client)
 
-    def connect(self) -> None:
-        self._client.loop_start()
-        try:
-            rc = self._client.connect(self._host, self._port, keepalive=60)
-        except OSError:
-            rc = MQTTErrorCode.MQTT_ERR_NO_CONN
-        if rc != MQTTErrorCode.MQTT_ERR_SUCCESS:
+    def _on_connect_fail(self, client: Any, userdata: Any) -> None:
+        # Called for every attempt; one line per outage is enough.
+        if not self._unreachable_logged:
+            self._unreachable_logged = True
             log.warning(
                 "MQTT broker %s:%d unreachable; retrying in the background",
                 self._host,
                 self._port,
             )
+
+    def _on_disconnect(
+        self,
+        client: Any,
+        userdata: Any,
+        flags: Any,
+        reason_code: Any,
+        properties: Any,
+    ) -> None:
+        if reason_code.is_failure:
+            log.warning("lost the connection to the MQTT broker: %s", reason_code)
+
+    def _publish_availability(self, client: Any) -> Any:
+        payload = "online" if self._available else "offline"
+        return client.publish(self._availability_topic, payload, qos=1, retain=True)
+
+    def set_available(self, available: bool) -> None:
+        """Tell Home Assistant whether live data from the monitor is flowing."""
+        with self._lock:
+            self._available = available
+            # Otherwise on_connect publishes it; queued messages could arrive
+            # after it, out of date.
+            if self._client.is_connected():
+                self._publish_availability(self._client)
+
+    def connect(self) -> None:
+        """Connect in the background; paho retries until the broker answers."""
+        self._client.connect_async(self._host, self._port, keepalive=60)
+        self._client.loop_start()
 
     def publish_state(self, topic: str, payload: str | float | None) -> None:
         data: str | float = "" if payload is None else payload
@@ -84,5 +123,17 @@ class MqttPublisher:
         self._client.publish(topic, json.dumps(config), qos=1, retain=True)
 
     def close(self) -> None:
-        self._client.loop_stop()
+        """Mark the sensors unavailable and disconnect.
+
+        A clean disconnect discards the Last Will, so "offline" must be
+        published explicitly.
+        """
+        with self._lock:
+            self._available = False
+            info = self._publish_availability(self._client) if self._client.is_connected() else None
+        if info is not None:
+            # The connection may be lost meanwhile: then the Last Will applies.
+            with contextlib.suppress(RuntimeError, ValueError):
+                info.wait_for_publish(timeout=2.0)
         self._client.disconnect()
+        self._client.loop_stop()

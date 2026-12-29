@@ -18,6 +18,13 @@ from intellivue_mqtt.labels import scada_label
 
 log = logging.getLogger("intellivue_mqtt")
 
+#: Longest wait, in seconds, for the monitor to confirm the release. Well inside
+#: the 10 s Docker and the Supervisor allow a container to stop.
+RELEASE_TIMEOUT = 3.0
+
+#: First bytes of the broadcast with which a monitor announces itself.
+CONNECT_INDICATION = b"\x00\x00\x01\x00"
+
 #: Standard IntelliVue data port when connecting directly (no discovery).
 DEFAULT_DATA_PORT = 24105
 
@@ -30,6 +37,9 @@ class _LivenessSocket:
     monitor is unreachable. :meth:`receive` then raises :class:`OSError`, which
     intellipy's ``stream`` loop treats as "stop streaming", handing control back
     to the reconnecting service loop.
+
+    A connect indication doesn't count as a sign of life: a monitor which was
+    switched off and on broadcasts it, but no longer knows the association.
     """
 
     def __init__(
@@ -48,15 +58,22 @@ class _LivenessSocket:
         try:
             data = self._socket.receive()
         except TimeoutError:
-            if self._enabled:
-                stale_after = self._stale_after()
-                silent_for = time.monotonic() - self._last_seen
-                if stale_after is not None and silent_for > stale_after:
-                    self._on_gone(silent_for)
-                    raise OSError("monitor stopped sending data") from None
+            self._check_silence()
             raise
-        self._last_seen = time.monotonic()
+        if data.startswith(CONNECT_INDICATION):
+            self._check_silence()
+        else:
+            self._last_seen = time.monotonic()
         return data
+
+    def _check_silence(self) -> None:
+        if not self._enabled:
+            return
+        stale_after = self._stale_after()
+        silent_for = time.monotonic() - self._last_seen
+        if stale_after is not None and silent_for > stale_after:
+            self._on_gone(silent_for)
+            raise OSError("monitor stopped sending data") from None
 
     def disable(self) -> None:
         """Stop detecting silence while the association is being torn down."""
@@ -105,7 +122,16 @@ class MonitorSource(IntellivueClient):
     def close(self) -> None:
         """Release the association without flagging the monitor as gone."""
         self.socket.disable()
+        if self.associated:
+            self.timeout = min(self.timeout, RELEASE_TIMEOUT)
+            self.socket.set_timeout(self.timeout)
         super().close()
+
+    def _complete_association(self) -> None:
+        super()._complete_association()
+        # stream() sends keep-alives only between reads, so a read must not
+        # block past the time the next one is due.
+        self.socket.set_timeout(min(self.timeout, self.keep_alive_time / 3))
 
     def _stale_after(self) -> float | None:
         """Seconds of silence after which the monitor is considered gone.

@@ -27,6 +27,10 @@ def test_connected(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
     client = FakeClient()
     reason = ReasonCode(PacketTypes.CONNACK, "Success")
-    MqttPublisher("broker")._on_connect(client, None, None, reason, None)
-    assert client.published == [("intellivue/status", "online")]
+    publisher = MqttPublisher("broker")
+    publisher._on_connect(client, None, None, reason, None)
+    # Online only once the monitor is associated, and again after a reconnect.
+    publisher.set_available(True)
+    publisher._on_connect(client, None, None, reason, None)
+    assert client.published == [("intellivue/status", "offline"), ("intellivue/status", "online")]
     assert "connected to MQTT broker broker:1883" in caplog.text

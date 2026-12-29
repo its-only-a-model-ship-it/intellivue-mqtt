@@ -69,7 +69,7 @@ never sent to another broker.
    ```
    MQTT broker and login from the Supervisor: localhost:1883
    connected to MQTT broker localhost:1883
-   monitor associated (M3046)
+   monitor associated (M3046); keep-alive timeout 130 s
    ```
 
 2. In **Settings → Devices & Services → MQTT**, a **"Philips M3046A"** device
@@ -91,8 +91,10 @@ never sent to another broker.
 | `pulse_rate` | Pulse rate (from SpO₂) | bpm |
 
 Any other signal the monitor reports appears under its own entity (unknown
-`SCADAType` codes are slugged automatically). The device shows **unavailable**
-in Home Assistant when the add-on stops (via an MQTT Last Will).
+`SCADAType` codes are slugged automatically). A sensor
+without a valid reading (e.g. a lead that came off) shows **unknown**. The
+device shows **unavailable** when the add-on stops or the monitor's connection
+is lost; a monitor which is switched off is noticed after about 130 s.
 
 ## Troubleshooting
 
@@ -101,7 +103,7 @@ in Home Assistant when the add-on stops (via an MQTT Last Will).
 | `no MQTT service from the Supervisor` | Mosquitto add-on missing or not running | Install or start it, then restart this add-on. |
 | `MQTT broker … unreachable` | Mosquitto not running, or wrong `mqtt_host` / `mqtt_port` | Check Mosquitto is running and its port on the host. |
 | `MQTT broker … refused the connection` | Wrong login | Clear `mqtt_username` and `mqtt_password` to use the one from Home Assistant, or correct them. |
-| `monitor stream failed` / `no ConnectIndicationEvent` | Can't reach the monitor | Ensure `monitor_host` is set and the HA→monitor path allows **UDP 24105**. |
+| `could not associate with the monitor` / `monitor connection failed` | Can't reach the monitor | Ensure `monitor_host` is set and the HA→monitor path allows **UDP 24105**. |
 | Sensors stay `unknown` | No patient/sensors attached | Expected — attach leads, an SpO₂ clip, or a cuff. |
 | Add-on fails to build | 32-bit OS | Use 64-bit Home Assistant OS (`aarch64`). |
 | Device doesn't appear | MQTT discovery off | Enable discovery in the MQTT integration. |

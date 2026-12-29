@@ -5,8 +5,15 @@
 - A sensor without a valid reading (e.g. a lead that came off) becomes
   `unknown`. Home Assistant kept showing the last valid value before.
   Other MQTT consumers: the payload is now `None`, not empty.
+- The sensors become `unavailable` when the connection to the monitor is lost,
+  and when the bridge is stopped. `intellivue/status` now is `online` only
+  while the monitor is connected.
+- Stopping the add-on ends the session with the monitor properly, instead of
+  being killed after 10 s.
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
+- A monitor switched off and on again on the bridge's own subnet is noticed.
+- Invalid settings are reported with a clear message.
 
 ## 0.1.5 (2026-12-29)
 
