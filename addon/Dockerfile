@@ -7,7 +7,7 @@ RUN apt-get update \
 # Install the bridge from its git repository. Pin to a release tag so the
 # add-on is reproducible. Adjust the repository URL to your fork/account.
 RUN pip install --no-cache-dir \
-    "git+https://github.com/its-only-a-model-ship-it/intellivue-mqtt.git@v0.1.5"
+    "git+https://github.com/its-only-a-model-ship-it/intellivue-mqtt.git@v0.2.0"
 
 COPY run.sh /
 RUN chmod a+x /run.sh

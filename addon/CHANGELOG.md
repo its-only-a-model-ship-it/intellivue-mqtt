@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-29)
 
 - A sensor without a valid reading (e.g. a lead that came off) becomes
   `unknown`. Home Assistant kept showing the last valid value before.
