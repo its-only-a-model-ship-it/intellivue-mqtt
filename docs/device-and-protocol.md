@@ -43,6 +43,6 @@ compact portable monitor, ~2002, Agilent-era firmware, app SW Release D.12.00).
   a warning, not an error.
 - **No liveness signal**: a powered-off monitor just stops answering; it sends
   nothing. The bridge therefore watches for silence: if no packet arrives for
-  twice the negotiated association timeout, it treats the monitor as gone and
-  re-associates, so powering the monitor off and back on is picked up without a
-  restart.
+  the negotiated association timeout (~130 s, since the monitor reports a slow
+  poll period), it treats the monitor as gone and re-associates, so powering
+  the monitor off and back on is picked up without a restart.

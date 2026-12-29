@@ -34,7 +34,6 @@ def numeric_discovery_config(
     device_name: str,
     device_id: str,
     availability_topic: str | None = None,
-    expire_after: int = 30,
 ) -> dict[str, Any]:
     """Home Assistant sensor discovery payload for one numeric value."""
     config: dict[str, Any] = {
@@ -42,9 +41,6 @@ def numeric_discovery_config(
         "unique_id": unique_id,
         "state_topic": state_topic,
         "unit_of_measurement": unit,
-        # Mark the sensor unavailable after 30 s without an update: the monitor
-        # publishes about once a second, so a gap this long means it is gone.
-        "expire_after": expire_after,
         "device": {
             "identifiers": [device_id],
             "name": device_name,
