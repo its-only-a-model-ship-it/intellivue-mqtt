@@ -17,10 +17,11 @@ def test_language_is_complete(language: str) -> None:
 
 
 def test_names() -> None:
-    assert Names().sensor("nbp_systolic", 33382) == "NBP systolic 33382"
-    assert Names("de").sensor("temperature", 33562) == "Temperatur 33562"
+    assert Names().sensor("nbp_systolic", 33382) == "NBP systolic"
+    assert Names().sensor("nbp_systolic", 33382, several=True) == "NBP systolic 33382"
+    assert Names("de").sensor("temperature", 33562) == "Temperatur"
     assert Names("de").sensor("patient_alarms") == "Physiologische Alarme"
-    assert Names("de").sensor("scada_fedc", 7) == "Scada fedc 7"  # in no file
+    assert Names("de").sensor("scada_fedc", 7) == "Scada fedc"  # in no file
 
 
 def test_own_names(tmp_path: Path) -> None:
@@ -28,9 +29,10 @@ def test_own_names(tmp_path: Path) -> None:
     file.write_text('[sensors]\ntemperature_33562 = "Hauttemperatur"\nheart_rate = "Puls"\n')
     names = Names("de", file)
     assert names.sensor("temperature", 33562) == "Hauttemperatur"
-    assert names.sensor("temperature", 33570) == "Temperatur 33570"
-    assert names.sensor("heart_rate", 33423) == "Puls 33423"
-    assert names.sensor("spo2", 1) == "SpO₂ 1"
+    assert names.sensor("temperature", 33562, several=True) == "Hauttemperatur"
+    assert names.sensor("temperature", 33570, several=True) == "Temperatur 33570"
+    assert names.sensor("heart_rate", 33423) == "Puls"
+    assert names.sensor("spo2", 1) == "SpO₂"
 
 
 @pytest.mark.parametrize("text", ["[sensors", "sensors = 1", "[sensors]\nspo2 = 2"])

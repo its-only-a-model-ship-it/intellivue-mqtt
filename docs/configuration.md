@@ -49,7 +49,7 @@ language = "en"
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `name` | — | Name of the device in Home Assistant; default: `Philips M3046A` with its [tag](#tags), its label or the end of its MAC address |
+| `name` | — | Name of the device in Home Assistant; default: `Philips M3046A` with its [tag](#tags) or its label, or, among [several monitors](#monitors), the end of its MAC address |
 | `host` | — (none) | Monitor IP; when set, connect directly. When omitted, auto-discover via UDP broadcast (only on the monitor's own subnet). |
 | `port` | `24105` | Monitor data port (Philips IntelliVue default) |
 | `bind_host` | `0.0.0.0` | Local UDP bind address |
@@ -88,9 +88,11 @@ Tags by which you know the monitors, e.g. from an inventory list, by MAC address
 
 Unlike `name`, a tag belongs to the monitor, not to its IP address. The device in
 Home Assistant is named, in this order, by the `name` of the monitor's settings,
-the tag, the label entered at the monitor, or the end of the MAC address: "Bed 1",
-or "Philips M3046A" with one of "M3-07", "ICU 4" or "0D348A". Entity IDs always
-have the MAC address. In the environment, `INTELLIVUE_TAGS` has the table as JSON.
+the tag, the label entered at the monitor, or, if several monitors are configured,
+the end of the MAC address: "Bed 1", or "Philips M3046A" with one of "M3-07",
+"ICU 4" or "0D348A". A single monitor without any of these is just "Philips
+M3046A". Entity IDs always have the end of the MAC address. In the environment,
+`INTELLIVUE_TAGS` has the table as JSON.
 
 ### `[names]`
 
@@ -103,12 +105,13 @@ Only the displayed names change. Topics, entity IDs and states are the same in
 every language, and the alarm texts are the monitor's own. The terms are those
 of Philips' manuals; the language files name the sources. Your file takes
 precedence over the language and needs only the names to change. A name for a
-sensor's full label is used as it is; to others the object number is added:
+sensor's full label is used as it is; to others the object number is added if the
+monitor has several sensors of the same kind:
 
 ```toml
 [sensors]
 temperature_33562 = "Skin temperature"
-heart_rate = "Pulse"                    # shown as "Pulse 33423"
+heart_rate = "Pulse"                    # "Pulse 33423" if there are several
 ```
 
 For a new language, copy

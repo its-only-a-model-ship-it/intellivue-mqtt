@@ -50,7 +50,7 @@ M4) to **MQTT** for Home Assistant. Each monitor appears automatically as a
   ```
 
   A device without a `name` is named by its tag, else by the label entered at the
-  monitor, else by the end of its MAC address.
+  monitor, else, if there are several monitors, by the end of its MAC address.
 - **`monitor_host`** / **`monitor_port`** — for one monitor, from before 0.2.0; not
   used if `monitors` is set.
 - **`language`** — language of the sensor names, `en` or `de`. Entity IDs and

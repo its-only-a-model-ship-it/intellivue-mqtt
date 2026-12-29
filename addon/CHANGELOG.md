@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Shorter names: a reading has the object number in its displayed name only if the
+  monitor has several sensors of the same kind ("Temperature", not "Temperature
+  33562"), and a device has the end of its MAC address only if several monitors are
+  configured. Entity IDs and MQTT topics stay the same.
+
 ## 0.2.0 (2026-12-29)
 
 - A sensor without a valid reading (e.g. a lead that came off) becomes

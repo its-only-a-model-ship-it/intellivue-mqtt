@@ -52,13 +52,14 @@ class Names:
                 raise ValueError(f"{origin}: the name of {label} must be a text")
             self._names[label] = name.strip()
 
-    def sensor(self, label: str, number: int | None = None) -> str:
+    def sensor(self, label: str, number: int | None = None, *, several: bool = False) -> str:
         """Name of a sensor; ``number`` is the monitor's object number.
 
         A name given to exactly this sensor (``temperature_33562``) is used as
-        it is, otherwise the number is appended.
+        it is. Otherwise the number is appended if the monitor has ``several``
+        sensors of this kind.
         """
         if number is not None and (own := self._names.get(f"{label}_{number}")):
             return own
         name = self._names.get(label) or label.replace("_", " ").capitalize()
-        return name if number is None else f"{name} {number}"
+        return f"{name} {number}" if several and number is not None else name

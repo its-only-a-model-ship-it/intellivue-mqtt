@@ -60,50 +60,60 @@ class Bridge:
         device_name: str | None = None,
         tag: str | None = None,
         names: Names | None = None,
+        several_monitors: bool = False,
     ) -> None:
         self._publisher = publisher
         self._device_name = device_name
         self._tag = tag
         self._bed_label: str | None = None
         self._names = names or Names()
+        self._several_monitors = several_monitors
+        #: Discovery config of each sensor announced in this session, by label.
+        self._announced: dict[str, dict[str, Any]] = {}
+        #: Object numbers of the readings, by kind (the label without the number).
+        self._numbers: dict[str, list[int]] = {}
 
     def run(self, source: Source, duration: float | None = None) -> None:
         slug = device_slug(source.monitor)
         self._bed_label = (source.monitor or {}).get("bed_label")
-        discovered: set[str] = set()
+        self._announced.clear()
+        self._numbers.clear()
 
         for sample in source.stream(duration=duration):
             kind = sample.get("kind")
             if kind == "numeric":
-                self._handle_numeric(sample, slug, discovered)
+                self._handle_numeric(sample, slug)
             elif kind == "alarms":
-                self._handle_alarms(sample, slug, discovered)
+                self._handle_alarms(sample, slug)
 
     def _name_of_device(self, slug: str) -> str:
         """The user's name, else the model with what identifies the monitor."""
         if self._device_name:
             return self._device_name
-        which = self._tag or self._bed_label or self._short_id(slug).upper()
+        which = self._tag or self._bed_label or ""
+        if not which and self._several_monitors:
+            which = self._short_id(slug).upper()
         return f"Philips M3046A {which}".strip()
 
     def _short_id(self, slug: str) -> str:
         """The end of the MAC address, which differs between monitors."""
         return "" if slug == NO_DEVICE_ID else slug[-6:]
 
-    def _handle_numeric(
-        self,
-        sample: dict[str, Any],
-        slug: str,
-        discovered: set[str],
-    ) -> None:
+    def _handle_numeric(self, sample: dict[str, Any], slug: str) -> None:
         # The label is derived from the SCADA type, which two sensors can share
         # (e.g. two temperature probes). Only the handle tells them apart, so
-        # it is part of every name.
+        # it is part of every topic and id. The displayed name has it only if
+        # there are several.
         plain = str(sample["label"])
-        label = f"{plain}_{sample['handle']}"
-        if label not in discovered:
-            # Up to 0.1.5 the name had no handle: remove that entity.
+        number = sample["handle"]
+        label = f"{plain}_{number}"
+        numbers = self._numbers.setdefault(plain, [])
+        if number not in numbers:
+            numbers.append(number)
+            # Up to 0.1.5 the id had no handle: remove that entity.
             self._publisher.remove_discovery(f"intellivue_{slug}_{plain}")
+            if len(numbers) == 2:
+                self._rename(plain, numbers[0], slug)
 
         if sample.get("valid") and sample.get("value") is not None:
             payload = str(sample["value"])
@@ -112,21 +122,27 @@ class Bridge:
         unit = short_unit(sample.get("unit"))
         metadata = numeric_metadata(unit)
         attributes = sample.get("attributes") or {}
-        name = self._names.sensor(plain, sample["handle"])
-        self._publish(label, name, payload, metadata, attributes, unit, slug, discovered)
+        name = self._names.sensor(plain, number, several=len(numbers) > 1)
+        self._publish(label, name, payload, metadata, attributes, unit, slug)
 
-    def _handle_alarms(
-        self,
-        sample: dict[str, Any],
-        slug: str,
-        discovered: set[str],
-    ) -> None:
+    def _rename(self, plain: str, number: int, slug: str) -> None:
+        """Announce the first sensor of a kind again, now that there is a second."""
+        label = f"{plain}_{number}"
+        name = self._names.sensor(plain, number, several=True)
+        if name != self._announced[label]["name"]:
+            self._announce(label, self._announced[label] | {"name": name}, slug)
+
+    def _announce(self, label: str, config: dict[str, Any], slug: str) -> None:
+        self._announced[label] = config
+        self._publisher.publish_discovery(f"intellivue_{slug}_{label}", config)
+
+    def _handle_alarms(self, sample: dict[str, Any], slug: str) -> None:
         state = sample["state"]
         if state is not None:
             metadata = {"device_class": "enum", "options": ALARM_STATE_OPTIONS}
             label = "alarm_state"
             name = self._names.sensor(label)
-            self._publish(label, name, state, metadata, {}, None, slug, discovered)
+            self._publish(label, name, state, metadata, {}, None, slug)
         for kind in ("patient", "technical"):
             alarms = sample[kind]
             if alarms is None:
@@ -145,7 +161,7 @@ class Bridge:
             attributes = {"alarms": alarms, "count": len(alarms)}
             label = f"{kind}_alarms"
             name = self._names.sensor(label)
-            self._publish(label, name, payload, {}, attributes, None, slug, discovered)
+            self._publish(label, name, payload, {}, attributes, None, slug)
 
     def _publish(
         self,
@@ -156,17 +172,15 @@ class Bridge:
         attributes: dict[str, Any],
         unit: str | None,
         slug: str,
-        discovered: set[str],
     ) -> None:
         """Publish a sensor's state, announcing the sensor the first time."""
         topic = state_topic(slug, label)
         attributes_topic = f"{topic}/attributes"
-        if label not in discovered:
-            discovered.add(label)
+        if label not in self._announced:
             if (icon_name := icon(label)) is not None:
                 metadata = metadata | {"icon": icon_name}
-            self._publisher.publish_discovery(
-                f"intellivue_{slug}_{label}",
+            self._announce(
+                label,
                 sensor_discovery_config(
                     name=name,
                     unique_id=f"{slug}_{label}",
@@ -180,6 +194,7 @@ class Bridge:
                     attributes_topic=attributes_topic,
                     metadata=metadata,
                 ),
+                slug,
             )
         self._publisher.publish_state(topic, payload)
         # Both, so that it shows if the tag and the monitor's label disagree.

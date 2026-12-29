@@ -51,7 +51,7 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 | `mqtt_tls` | `true` | Encrypt the connection to another broker (`mqtt_port` is then usually `8883`). Not needed for the Mosquitto add-on. |
 | `mqtt_ca_cert` | `ca.crt` | Private CA of the broker, a file in Home Assistant's `/ssl` folder. |
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
-| `monitors` | see below | The monitors: `host` (IP address), and optionally `name` (of the device in Home Assistant; default: `Philips M3046A` with its tag, its label or its MAC address) and `port` (default `24105`). Empty: discover one monitor via UDP broadcast, which only works on its own subnet. |
+| `monitors` | see below | The monitors: `host` (IP address), and optionally `name` (of the device in Home Assistant; default: `Philips M3046A` with its tag or its label, or, among several monitors, the end of its MAC address) and `port` (default `24105`). Empty: discover one monitor via UDP broadcast, which only works on its own subnet. |
 | `tags` | see [Configuration](configuration.md#tags) | Your tags for the monitors: `mac` and `tag`. |
 | `language` | `de` | Language of the sensor names: `en` or `de`. |
 | `names_file` | `names.toml` | Your own sensor names or another language, see [Configuration](configuration.md#names). |
@@ -99,9 +99,11 @@ never sent to another broker.
 
 Any other signal the monitor reports appears under its own entity (unknown
 `SCADAType` codes are slugged automatically).
-The name of every reading ends with the monitor's object number, shown as
+The entity ID of every reading ends with the monitor's object number, shown as
 `<n>` above, e.g. `temperature_33562`. The monitor doesn't send names like
-"T1"; the number tells sensors of the same type apart. A sensor
+"T1"; the number tells sensors of the same type apart. The displayed name has it
+only if there are several: "Temperature" becomes "Temperature 33562" when a second
+temperature appears. A sensor
 without a valid reading (e.g. a lead that came off) shows **unknown**. The
 device shows **unavailable** when the add-on stops or the monitor's connection
 is lost; a monitor which is switched off is noticed after about 130 s.

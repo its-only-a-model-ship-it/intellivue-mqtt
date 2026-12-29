@@ -1,5 +1,6 @@
 """The service against a minimal MQTT broker, with fake monitors."""
 
+import json
 import os
 import shutil
 import signal
@@ -199,6 +200,19 @@ def test_duration_ends_every_monitor(broker: Broker) -> None:
     FakeMonitor.script = lambda host, session, stop: None
     assert service.serve(_config(broker, "one", "two"), duration=1.0) == 0
     assert FakeMonitor.sessions == {"one": 1, "two": 1}
+
+
+@pytest.mark.parametrize(
+    ("hosts", "expected"), [(["one"], "Philips M3046A"), (["one", "two"], "Philips M3046A 0001")]
+)
+def test_device_name_has_the_address_only_among_several(
+    broker: Broker, hosts: list[str], expected: str
+) -> None:
+    FakeMonitor.script = lambda host, session, stop: None
+    assert service.serve(_config(broker, *hosts), duration=1.0) == 0
+    topic = "homeassistant/sensor/intellivue_0001_spo2_7/config"
+    wait_for(lambda: bool(broker.payloads(topic)))
+    assert json.loads(broker.payloads(topic)[0])["device"]["name"] == expected
 
 
 def test_stop_interrupts_a_silent_monitor() -> None:

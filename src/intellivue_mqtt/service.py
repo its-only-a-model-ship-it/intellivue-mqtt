@@ -80,6 +80,7 @@ class MonitorWorker:
                     device_name=monitor.name,
                     tag=self._cfg.tags.get(slug),
                     names=self._names,
+                    several_monitors=len(self._cfg.monitors) > 1,
                 )
                 publisher.set_available(True)
                 try:
