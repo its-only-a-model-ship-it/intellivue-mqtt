@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 (2026-12-29)
+
+- Drop the pre-built image and build locally again: Home Assistant did not
+  detect the pre-built releases, and the GHCR packaging added friction for no
+  benefit on a single-machine setup.
+
 ## 0.1.4 (2026-12-29)
 
 - Detect a powered-off monitor using the monitor's own keep-alive timeout
