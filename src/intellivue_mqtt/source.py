@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+import time
+from collections.abc import Callable
 from typing import Any, Self
 
 from intellipy.client import (
@@ -13,8 +16,61 @@ from intellipy.client import (
 
 from intellivue_mqtt.labels import scada_label
 
+log = logging.getLogger("intellivue_mqtt")
+
 #: Standard IntelliVue data port when connecting directly (no discovery).
 DEFAULT_DATA_PORT = 24105
+
+
+class _LivenessSocket:
+    """Wrap intellipy's UDP socket to notice a monitor that has gone silent.
+
+    The monitor aborts the association if it hears nothing for
+    ``keep_alive_time`` seconds. The bridge inverts that rule: if it hears
+    nothing for twice as long, the monitor is unreachable, so :meth:`receive`
+    raises :class:`OSError`. intellipy's ``stream`` loop treats a non-timeout
+    ``OSError`` as "stop streaming", handing control back to the reconnecting
+    service loop.
+    """
+
+    def __init__(
+        self,
+        socket: Any,
+        stale_after: Callable[[], float | None],
+        on_gone: Callable[[float], None],
+    ) -> None:
+        self._socket = socket
+        self._stale_after = stale_after
+        self._on_gone = on_gone
+        self._enabled = True
+        self._last_seen = time.monotonic()
+
+    def receive(self) -> Any:
+        try:
+            data = self._socket.receive()
+        except TimeoutError:
+            if self._enabled:
+                stale_after = self._stale_after()
+                silent_for = time.monotonic() - self._last_seen
+                if stale_after is not None and silent_for > stale_after:
+                    self._on_gone(silent_for)
+                    raise OSError("monitor stopped sending data") from None
+            raise
+        self._last_seen = time.monotonic()
+        return data
+
+    def disable(self) -> None:
+        """Stop detecting silence while the association is being torn down."""
+        self._enabled = False
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._socket, name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name.startswith("_"):
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self._socket, name, value)
 
 
 class MonitorSource(IntellivueClient):
@@ -25,8 +81,45 @@ class MonitorSource(IntellivueClient):
     field and expose the raw code alongside.
     """
 
+    def __init__(
+        self,
+        transport: str = "udp",
+        port_address: str | None = None,
+        port_number: int = 24005,
+        timeout: float = 5.0,
+        device: str | None = None,
+        request_enumerations: bool = True,
+    ) -> None:
+        super().__init__(
+            transport=transport,
+            portAddress=port_address,
+            portNumber=port_number,
+            timeout=timeout,
+            device=device,
+            request_enumerations=request_enumerations,
+        )
+        self.socket = _LivenessSocket(self.socket, self._stale_after, self._on_monitor_gone)
+
     def __enter__(self) -> Self:
         return self
+
+    def close(self) -> None:
+        """Release the association without flagging the monitor as gone."""
+        self.socket.disable()
+        super().close()
+
+    def _stale_after(self) -> float | None:
+        """Seconds of silence after which the monitor is considered gone.
+
+        ``None`` before association (``keep_alive_time`` stays 0 until the
+        monitor negotiates it); afterwards, twice the association timeout.
+        """
+        if self.keep_alive_time <= 0:
+            return None
+        return self.keep_alive_time * 2
+
+    def _on_monitor_gone(self, silent_for: float) -> None:
+        log.warning("monitor stopped sending data (%.0f s silent); reconnecting", silent_for)
 
     def _numeric_sample(
         self,

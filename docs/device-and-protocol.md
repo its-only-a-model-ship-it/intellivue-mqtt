@@ -36,3 +36,13 @@ compact portable monitor, ~2002, Agilent-era firmware, app SW Release D.12.00).
   label metadata is absent, not the data.
 - **Clock**: the monitor's RTC can be stuck at 1997 (dead battery). Timestamps
   are taken on the bridge side, so this is irrelevant.
+- **Association abort on reconnect**: the monitor holds an association until it
+  times out, so it answers the first `AssociationRequest` after an unclean
+  shutdown (the bridge being killed, or a network blip) with `AssociationAbort`.
+  This is transient — the following attempt succeeds — so the bridge logs it as
+  a warning, not an error.
+- **No liveness signal**: a powered-off monitor just stops answering; it sends
+  nothing. The bridge therefore watches for silence: if no packet arrives for
+  twice the negotiated association timeout, it treats the monitor as gone and
+  re-associates, so powering the monitor off and back on is picked up without a
+  restart.

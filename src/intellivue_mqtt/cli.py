@@ -9,6 +9,8 @@ import sys
 import time
 from dataclasses import replace
 
+from intellipy.client import AssociationError
+
 from intellivue_mqtt.bridge import Bridge
 from intellivue_mqtt.config import Config, load_config
 from intellivue_mqtt.mqtt import MqttPublisher
@@ -82,8 +84,8 @@ def serve(cfg: Config, duration: float | None) -> int:
         try:
             with MonitorSource(
                 "udp",
-                portAddress=cfg.monitor.bind_host,
-                portNumber=cfg.monitor.bind_port,
+                port_address=cfg.monitor.bind_host,
+                port_number=cfg.monitor.bind_port,
                 timeout=cfg.monitor.timeout,
             ) as source:
                 if cfg.monitor.host:
@@ -98,6 +100,12 @@ def serve(cfg: Config, duration: float | None) -> int:
         except KeyboardInterrupt:
             log.info("interrupted")
             break
+        except AssociationError as err:
+            # The monitor refused or never answered the association handshake.
+            # This is a normal, self-healing transient (e.g. the monitor still
+            # holds a session from an unclean shutdown), so report it as a
+            # single friendly line rather than an error with a traceback.
+            log.warning("could not associate with the monitor: %s", err)
         except Exception:
             log.exception("monitor stream failed")
         if duration is not None:

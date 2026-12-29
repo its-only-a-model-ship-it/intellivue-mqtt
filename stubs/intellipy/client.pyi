@@ -7,6 +7,8 @@ MAX_MTU: dict[str, int]
 POLL_PROFILE_WITH_ENUM: str
 POLL_PROFILE_WITHOUT_ENUM: str
 
+class AssociationError(RuntimeError): ...
+
 class IntellivueClient:
     transport: str
     timeout: float
