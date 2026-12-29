@@ -183,4 +183,23 @@ def test_language_changes_the_name_only() -> None:
         configs.append(publisher.discoveries[0][1])
     assert [config.pop("name") for config in configs] == ["Heart rate 33423", "Herzfrequenz 33423"]
     assert configs[0] == configs[1]
-    assert configs[0]["default_entity_id"] == "sensor.philips_m3046a_heart_rate_33423"
+    assert configs[0]["default_entity_id"] == "sensor.philips_m3046a_0d348a_heart_rate_33423"
+
+
+def test_monitors_are_told_apart() -> None:
+    def config(system_id: str | None, name: str | None = None) -> dict[str, Any]:
+        source = FakeSource()
+        source.monitor = {"system_id": system_id}
+        publisher = FakePublisher()
+        Bridge(publisher, device_name=name).run(source)
+        return publisher.discoveries[0][1]
+
+    first, second = config("00:09:fb:0d:34:8a"), config("00:09:fb:0d:34:8b", "Bett 2")
+    assert first["device"]["name"] == "Philips M3046A 0D348A"
+    assert second["device"]["name"] == "Bett 2"
+    # The name of the device doesn't change the entity id.
+    assert first["default_entity_id"] == "sensor.philips_m3046a_0d348a_heart_rate_33423"
+    assert second["default_entity_id"] == "sensor.philips_m3046a_0d348b_heart_rate_33423"
+    # A monitor which doesn't send its id.
+    assert config(None)["device"]["name"] == "Philips M3046A"
+    assert config(None)["default_entity_id"] == "sensor.philips_m3046a_heart_rate_33423"

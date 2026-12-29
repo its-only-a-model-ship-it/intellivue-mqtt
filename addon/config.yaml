@@ -31,6 +31,7 @@ schema:
   mqtt_tls: bool?
   mqtt_ca_cert: str?
   discovery_prefix: str
+  monitor_name: str?
   monitor_host: str
   monitor_port: port
   language: list(en|de)

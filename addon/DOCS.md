@@ -29,6 +29,7 @@ M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
 - **`mqtt_ca_cert`** — CA certificate for a broker with a private CA: a file in
   Home Assistant's `/ssl` folder, e.g. `ca.crt`.
 - **`discovery_prefix`** — HA MQTT discovery prefix (default `homeassistant`).
+- **`monitor_name`** — name of the device in Home Assistant, e.g. `Bed 1`.
 - **`monitor_host`** — monitor IP for direct-connect (empty = broadcast discovery).
 - **`monitor_port`** — monitor data port (default `24105`).
 - **`language`** — language of the sensor names, `en` or `de`. Entity IDs and

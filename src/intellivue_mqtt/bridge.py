@@ -23,6 +23,9 @@ PAYLOAD_NONE = "None"
 #: States of the sensor alarm_state.
 ALARM_STATE_OPTIONS = ["on", "suspended", "inhibited", "silenced", "latched"]
 
+#: Stands in for the id of a monitor which doesn't send one.
+NO_DEVICE_ID = "m3046a"
+
 #: Longest state Home Assistant accepts.
 MAX_STATE_LENGTH = 255
 
@@ -48,7 +51,7 @@ class Bridge:
         self,
         publisher: Publisher,
         *,
-        device_name: str = "Philips M3046A",
+        device_name: str | None = None,
         availability_topic: str = "intellivue/status",
         names: Names | None = None,
     ) -> None:
@@ -69,9 +72,13 @@ class Bridge:
             elif kind == "alarms":
                 self._handle_alarms(sample, device_id, slug, discovered)
 
+    def _short_id(self, slug: str) -> str:
+        """The end of the MAC address, which differs between monitors."""
+        return "" if slug == NO_DEVICE_ID else slug[-6:]
+
     def _device_id(self, source: Source) -> str:
         monitor = source.monitor or {}
-        return str(monitor.get("system_id") or "m3046a")
+        return str(monitor.get("system_id") or NO_DEVICE_ID)
 
     def _handle_numeric(
         self,
@@ -159,8 +166,10 @@ class Bridge:
                     label=label,
                     state_topic=topic,
                     unit=unit,
-                    device_name=self._device_name,
+                    device_name=self._device_name
+                    or f"Philips M3046A {self._short_id(slug).upper()}".strip(),
                     device_id=slug,
+                    entity_prefix=f"philips_m3046a_{self._short_id(slug)}".strip("_"),
                     availability_topic=self._availability_topic,
                     attributes_topic=attributes_topic if attributes is not None else None,
                     metadata=metadata,

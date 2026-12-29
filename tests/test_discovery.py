@@ -34,6 +34,7 @@ def test_sensor_discovery_config() -> None:
         state_topic="intellivue/0009fb0d348a/heart_rate",
         unit="bpm",
         device_name="Philips M3046A",
+        entity_prefix="philips_m3046a_0d348a",
         device_id="0009fb0d348a",
     )
     assert config["name"] == "Heart Rate"
@@ -53,6 +54,7 @@ def test_sensor_discovery_config_with_availability() -> None:
         state_topic="topic",
         unit="bpm",
         device_name="Philips M3046A",
+        entity_prefix="philips_m3046a_0d348a",
         device_id="device",
         availability_topic="intellivue/status",
     )

@@ -37,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--discovery-prefix")
     parser.add_argument("--bind-host")
     parser.add_argument("--bind-port", type=int)
+    parser.add_argument("--monitor-name", help="name of the device in Home Assistant")
     parser.add_argument("--monitor-host")
     parser.add_argument("--monitor-port", type=int)
     parser.add_argument("--timeout", type=float)
@@ -68,6 +69,8 @@ def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
         monitor = replace(monitor, bind_host=args.bind_host)
     if args.bind_port is not None:
         monitor = replace(monitor, bind_port=args.bind_port)
+    if args.monitor_name is not None:
+        monitor = replace(monitor, name=args.monitor_name)
     if args.monitor_host is not None:
         monitor = replace(monitor, host=args.monitor_host)
     if args.monitor_port is not None:
@@ -107,6 +110,7 @@ def serve(cfg: Config, duration: float | None) -> int:
         publisher.connect()
         bridge = Bridge(
             publisher,
+            device_name=cfg.monitor.name,
             availability_topic=cfg.mqtt.availability_topic,
             names=Names(cfg.names.language, cfg.names.file),
         )

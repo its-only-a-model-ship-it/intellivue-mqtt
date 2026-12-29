@@ -159,7 +159,10 @@ def test_tls_from_supervisor(tmp_path: Path, supervisor: Supervisor) -> None:
 def test_names(tmp_path: Path, supervisor: Supervisor) -> None:
     env, _ = run(tmp_path, supervisor)
     assert (env["INTELLIVUE_NAMES_LANGUAGE"], env["INTELLIVUE_NAMES_FILE"]) == ("en", "")
-    env, _ = run(tmp_path, supervisor, language="de", names_file="names.toml")
+    env, _ = run(
+        tmp_path, supervisor, language="de", names_file="names.toml", monitor_name="Bett 1"
+    )
+    assert env["INTELLIVUE_MONITOR_NAME"] == "Bett 1"
     assert env["INTELLIVUE_NAMES_LANGUAGE"] == "de"
     assert env["INTELLIVUE_NAMES_FILE"] == "/config/names.toml"
 

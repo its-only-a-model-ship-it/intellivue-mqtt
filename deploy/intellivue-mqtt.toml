@@ -12,6 +12,7 @@ discovery_prefix = "homeassistant"
 availability_topic = "intellivue/status"
 
 [monitor]
+# name = "Bed 1"              # of the device in Home Assistant
 # Set `host` to connect directly to the monitor by IP (needed when the bridge
 # runs on a different subnet than the monitor). Leave it commented out to
 # auto-discover the monitor via UDP broadcast on the monitor's own subnet.

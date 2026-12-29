@@ -78,6 +78,7 @@ def sensor_discovery_config(
     unit: str | None,
     device_name: str,
     device_id: str,
+    entity_prefix: str,
     availability_topic: str | None = None,
     attributes_topic: str | None = None,
     metadata: dict[str, Any] | None = None,
@@ -89,8 +90,8 @@ def sensor_discovery_config(
     config: dict[str, Any] = {
         "name": name,
         "unique_id": unique_id,
-        # Home Assistant would derive it from the name, which is translated.
-        "default_entity_id": f"sensor.{_slug(device_name)}_{_slug(label)}",
+        # Home Assistant would derive it from the names, which can be changed.
+        "default_entity_id": f"sensor.{entity_prefix}_{_slug(label)}",
         "state_topic": state_topic,
         "unit_of_measurement": unit,
         "device": {

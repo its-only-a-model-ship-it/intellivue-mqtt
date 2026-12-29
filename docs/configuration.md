@@ -22,6 +22,7 @@ discovery_prefix = "homeassistant"
 availability_topic = "intellivue/status"
 
 [monitor]
+# name = "Bed 1"
 # host = "192.168.60.20"   # uncomment to connect directly by IP (cross-subnet)
 port = 24105
 bind_host = "0.0.0.0"
@@ -51,6 +52,7 @@ language = "en"
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `name` | — | Name of the device in Home Assistant; default: `Philips M3046A` and the last six digits of its MAC address |
 | `host` | — (none) | Monitor IP; when set, connect directly. When omitted, auto-discover via UDP broadcast (only on the monitor's own subnet). |
 | `port` | `24105` | Monitor data port (Philips IntelliVue default) |
 | `bind_host` | `0.0.0.0` | Local UDP bind address |
@@ -90,7 +92,7 @@ prefixed with `INTELLIVUE_`:
   `INTELLIVUE_MQTT_PASSWORD`, `INTELLIVUE_MQTT_TLS`, `INTELLIVUE_MQTT_CA_CERT`,
   `INTELLIVUE_MQTT_DISCOVERY_PREFIX`,
   `INTELLIVUE_MQTT_AVAILABILITY_TOPIC`
-- `INTELLIVUE_MONITOR_HOST`, `INTELLIVUE_MONITOR_PORT`, `INTELLIVUE_MONITOR_BIND_HOST`,
+- `INTELLIVUE_MONITOR_NAME`, `INTELLIVUE_MONITOR_HOST`, `INTELLIVUE_MONITOR_PORT`, `INTELLIVUE_MONITOR_BIND_HOST`,
   `INTELLIVUE_MONITOR_BIND_PORT`, `INTELLIVUE_MONITOR_TIMEOUT`,
   `INTELLIVUE_MONITOR_RECONNECT_DELAY`
 - `INTELLIVUE_NAMES_LANGUAGE`, `INTELLIVUE_NAMES_FILE`

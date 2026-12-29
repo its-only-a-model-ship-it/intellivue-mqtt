@@ -24,6 +24,8 @@
 - Sensors have attributes (e.g. why a reading isn't valid; source, code and
   priority of each alarm), icons, long-term statistics and, for temperatures,
   the unit conversion of Home Assistant.
+- Entity IDs contain the end of the monitor's MAC address, so that monitors can
+  be told apart, and the device can be named (`monitor_name`).
 - Sensor names in English or German (`language`), or your own (`names_file`).
   Entity IDs don't depend on the names (Home Assistant 2025.10 or later).
 - Optional TLS for a broker on another machine: `mqtt_tls` and `mqtt_ca_cert`.

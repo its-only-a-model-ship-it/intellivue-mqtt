@@ -35,6 +35,7 @@ class MqttConfig:
 
 @dataclass(frozen=True)
 class MonitorConfig:
+    name: str | None = None  # of the device in Home Assistant
     host: str | None = None  # None -> broadcast discovery on the monitor's subnet
     port: int = DEFAULT_DATA_PORT
     bind_host: str = "0.0.0.0"
@@ -128,6 +129,7 @@ def load_config(path: str | Path | None = None) -> Config:
     )
 
     monitor = MonitorConfig(
+        name=_opt_str(_pick(_env("monitor", "name"), monitor_raw.get("name"), None)),
         host=_opt_str(_pick(_env("monitor", "host"), monitor_raw.get("host"), None)),
         port=_int(_pick(_env("monitor", "port"), monitor_raw.get("port"), DEFAULT_DATA_PORT)),
         bind_host=_str(

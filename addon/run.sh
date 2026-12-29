@@ -54,6 +54,7 @@ if [ -f "$OPTIONS" ]; then
     export INTELLIVUE_MQTT_CA_CERT="$(jq -r '.mqtt_ca_cert // empty
         | if startswith("/") or . == "" then . else "/ssl/" + . end' "$OPTIONS")"
     export INTELLIVUE_MQTT_DISCOVERY_PREFIX="$(jq -r '.discovery_prefix // "homeassistant"' "$OPTIONS")"
+    export INTELLIVUE_MONITOR_NAME="$(jq -r '.monitor_name // empty' "$OPTIONS")"
     export INTELLIVUE_MONITOR_HOST="$(jq -r '.monitor_host // empty' "$OPTIONS")"
     export INTELLIVUE_MONITOR_PORT="$(jq -r '.monitor_port // 24105' "$OPTIONS")"
     export INTELLIVUE_NAMES_LANGUAGE="$(jq -r '.language // "en"' "$OPTIONS")"

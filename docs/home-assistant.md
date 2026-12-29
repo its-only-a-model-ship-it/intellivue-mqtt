@@ -51,6 +51,7 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 | `mqtt_tls` | `true` | Encrypt the connection to another broker (`mqtt_port` is then usually `8883`). Not needed for the Mosquitto add-on. |
 | `mqtt_ca_cert` | `ca.crt` | Private CA of the broker, a file in Home Assistant's `/ssl` folder. |
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
+| `monitor_name` | `Bed 1` | Name of the device in Home Assistant. Default: `Philips M3046A` and the last six digits of its MAC address. |
 | `monitor_host` | `192.168.60.20` | Monitor IP for **direct-connect** (required when the monitor is on a different subnet). Leave empty to auto-discover via UDP broadcast (only works on the monitor's own subnet). |
 | `monitor_port` | `24105` | Monitor data port (Philips default). |
 | `language` | `de` | Language of the sensor names: `en` or `de`. |
@@ -106,9 +107,19 @@ without a valid reading (e.g. a lead that came off) shows **unknown**. The
 device shows **unavailable** when the add-on stops or the monitor's connection
 is lost; a monitor which is switched off is noticed after about 130 s.
 
-Entity IDs are made of the device and the names above, e.g.
-`sensor.philips_m3046a_temperature_33562`. They stay the same in every language
-(`language`) and with your own names (`names_file`).
+Entity IDs are made of the model, the last six digits of the monitor's MAC
+address and the names above, e.g.
+`sensor.philips_m3046a_0d348a_temperature_33562`. They don't change with the
+language (`language`), your own names (`names_file`) or the name of the device
+(`monitor_name`).
+
+### More than one monitor
+
+Each monitor needs its own bridge, and the add-on can only be installed once.
+Run the others as a container or service on another machine (see
+[Deployment](deployment.md)) and give each its own `availability_topic`, e.g.
+`intellivue/status2`: with a shared one, all sensors become unavailable when one
+monitor disconnects.
 
 ### Attributes
 
@@ -124,7 +135,7 @@ also record long-term statistics.
 automations:
 
 ```yaml
-{{ (state_attr('sensor.philips_m3046a_patient_alarms', 'alarms') or [])
+{{ (state_attr('sensor.philips_m3046a_0d348a_patient_alarms', 'alarms') or [])
    | selectattr('source', 'eq', 'NOM_TEMP') | list | count > 0 }}
 ```
 
