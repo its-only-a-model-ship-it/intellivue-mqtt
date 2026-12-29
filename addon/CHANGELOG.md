@@ -21,6 +21,9 @@
 - A sensor code or unit unknown to the protocol library no longer interrupts
   the data.
 - A monitor switched off and on again on the bridge's own subnet is noticed.
+- Sensors have attributes (e.g. why a reading isn't valid; source, code and
+  priority of each alarm), icons, long-term statistics and, for temperatures,
+  the unit conversion of Home Assistant.
 - Optional TLS for a broker on another machine: `mqtt_tls` and `mqtt_ca_cert`.
 - Invalid settings are reported with a clear message.
 

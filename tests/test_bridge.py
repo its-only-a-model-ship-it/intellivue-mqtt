@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from typing import Any
 
@@ -79,20 +80,27 @@ def test_bridge_resets_state_when_invalid() -> None:
     assert publisher.states[0] == ("intellivue/0009fb0d348a/temperature_33562", "None")
 
 
+def _alarm(text: str, state: str = "active") -> dict[str, Any]:
+    return {"text": text, "source": "s", "code": "c", "priority": "medium", "state": state}
+
+
 def test_bridge_publishes_alarms_and_their_end() -> None:
+    low, hr, ecg = _alarm("** T1 LOW", "latched"), _alarm("HR"), _alarm("ECG")
+
     class AlarmSource(FakeSource):
         def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
-            yield {"kind": "alarms", "patient": ["** T1 LOW", "HR"], "technical": [], "state": "on"}
-            yield {"kind": "alarms", "patient": [], "technical": ["ECG"], "state": "suspended"}
+            yield {"kind": "alarms", "patient": [low, hr], "technical": [], "state": "on"}
+            yield {"kind": "alarms", "patient": [], "technical": [ecg], "state": "suspended"}
             yield {"kind": "alarms", "patient": [], "technical": None, "state": "on"}
 
     publisher = FakePublisher()
     Bridge(publisher).run(AlarmSource())
 
     prefix = "intellivue/0009fb0d348a/"
-    assert [(t.removeprefix(prefix), p) for t, p in publisher.states] == [
+    states = [(t.removeprefix(prefix), p) for t, p in publisher.states]
+    assert [s for s in states if not s[0].endswith("/attributes")] == [
         ("alarm_state", "on"),
-        ("patient_alarms", "** T1 LOW, HR"),
+        ("patient_alarms", "** T1 LOW (latched), HR"),
         ("technical_alarms", "no alarms"),
         ("alarm_state", "suspended"),
         ("patient_alarms", "suspended"),  # withheld, not the all-clear
@@ -100,7 +108,41 @@ def test_bridge_publishes_alarms_and_their_end() -> None:
         ("alarm_state", "on"),
         ("patient_alarms", "no alarms"),
     ]
-    assert len(publisher.discoveries) == 3
+    attributes = [json.loads(str(p)) for t, p in states if t == "patient_alarms/attributes"]
+    assert attributes[0] == {"alarms": [low, hr], "count": 2}
+    assert attributes[1] == {"alarms": [], "count": 0}
+
+    configs = {config["name"]: config for _, config in publisher.discoveries}
+    assert set(configs) == {"Alarm State", "Patient Alarms", "Technical Alarms"}
+    assert configs["Alarm State"]["device_class"] == "enum"
+    assert "suspended" in configs["Alarm State"]["options"]
+    assert "json_attributes_topic" not in configs["Alarm State"]
+    topic = f"{prefix}patient_alarms/attributes"
+    assert configs["Patient Alarms"]["json_attributes_topic"] == topic
+
+
+def test_bridge_publishes_metadata() -> None:
+    class TemperatureSource(FakeSource):
+        def stream(self, duration: float | None = None) -> Iterator[dict[str, Any]]:
+            yield {
+                "kind": "numeric",
+                "label": "temperature",
+                "handle": 33562,
+                "value": 36.4,
+                "unit": "°C ( degree-celsius )",
+                "valid": True,
+                "attributes": {"status": "valid"},
+            }
+
+    publisher = FakePublisher()
+    Bridge(publisher).run(TemperatureSource())
+    topic = "intellivue/0009fb0d348a/temperature_33562"
+    assert publisher.states == [(topic, "36.4"), (f"{topic}/attributes", '{"status": "valid"}')]
+    config = publisher.discoveries[0][1]
+    assert config["state_class"] == "measurement"
+    assert config["device_class"] == "temperature"
+    assert config["json_attributes_topic"] == f"{topic}/attributes"
+    assert config["origin"]["name"] == "intellivue-mqtt"
 
 
 def test_bridge_keeps_sensors_of_the_same_type_apart() -> None:

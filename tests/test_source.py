@@ -120,10 +120,15 @@ def _alarm_entry(source: str, code: str, text: str, state: str | int = 0) -> dic
         "DevAlarmEntry": {
             "al_source": source,
             "al_code": code,
+            "AlertType": "MED_PRI_P_AL",
             "AlertState": state,
             "StrAlMonInfo": {"AlertFlags": 30720, "String": {"length": 38, "value": text}},
         }
     }
+
+
+def _alarm(text: str, source: str, code: str, state: str = "active") -> dict:
+    return {"text": text, "source": source, "code": code, "priority": "medium", "state": state}
 
 
 def _alarm_record(state: str | int, patient: list[dict], technical: list[dict]) -> dict:
@@ -151,12 +156,16 @@ ECG_OFF = _alarm_entry("NOM_ECG_ELEC_POTL", "NOM_EVT_LEADS_OFF", "EKG   ELKTRODE
 def test_alarms(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG, logger="intellivue_mqtt")
     source = MonitorSource("udp", timeout=1.0)
-    technical = ["Resp ELKTRODEN AB", "EKG ELKTRODEN AB"]
+    technical = [
+        _alarm("Resp ELKTRODEN AB", "NOM_RESP", "NOM_EVT_LEADS_OFF"),
+        _alarm("EKG ELKTRODEN AB", "NOM_ECG_ELEC_POTL", "NOM_EVT_LEADS_OFF"),
+    ]
+    t1_low = _alarm("** T1 NIEDRIG", "NOM_TEMP", "NOM_EVT_LO")
 
     active = _alarm_record(0, [T1_LOW], [RESP_OFF, ECG_OFF])
     for _ in range(2):
         assert list(source._parse_alarms(active, 0.0)) == [
-            {"kind": "alarms", "patient": ["** T1 NIEDRIG"], "technical": technical, "state": "on"}
+            {"kind": "alarms", "patient": [t1_low], "technical": technical, "state": "on"}
         ]
     # The button "alarms off" was pressed.
     suspended = _alarm_record("AL_SUSPENDED", [], [RESP_OFF, ECG_OFF])
@@ -170,7 +179,7 @@ def test_alarm_latched_until_confirmed() -> None:
     source = MonitorSource("udp", timeout=1.0)
     t1_latched = _alarm_entry("NOM_TEMP", "NOM_EVT_LO", "\ue40d\ue40d T1     NIEDRIG", "AL_LATCHED")
     [sample] = source._parse_alarms(_alarm_record(0, [t1_latched], []), 0.0)
-    assert sample["patient"] == ["** T1 NIEDRIG (latched)"]
+    assert sample["patient"] == [_alarm("** T1 NIEDRIG", "NOM_TEMP", "NOM_EVT_LO", "latched")]
     assert sample["state"] == "on"
     # The button "confirm alarms" was pressed.
     [sample] = source._parse_alarms(_alarm_record("AL_SILENCED_RESET", [], []), 0.0)
@@ -190,3 +199,21 @@ def test_alarm_state() -> None:
     assert alarm_state(0) == "on"
     assert alarm_state("AL_INHIBITED") == "inhibited"
     assert alarm_state(0x6000) == "suspended"  # and latched
+
+
+@pytest.mark.parametrize(
+    ("state", "value", "expected"),
+    [
+        (0, 36.4, {"status": "valid"}),
+        (0, "Not a number", {"status": "no value"}),
+        ("UNAVAILABLE", "Not a number", {"status": "unavailable"}),
+        (0x8002, 20.0, {"status": "invalid", "in_alarm": True}),
+        ("MSMT_ONGOING", 36.4, {"status": "valid", "measuring": True}),
+        ("MSMT_STATE_AL_INHIBITED", 36.4, {"status": "valid", "alarm_off": True}),
+    ],
+)
+def test_measurement_attributes(state: str | int, value: object, expected: dict) -> None:
+    source = MonitorSource("udp", timeout=1.0)
+    sample = source._numeric_sample(None, 33562, 0.0, _make_value("NOM_TEMP", state, value))
+    flags = {"measuring": False, "in_alarm": False, "alarm_off": False}
+    assert sample["attributes"] == {"object_number": 33562, "source": "NOM_TEMP"} | flags | expected

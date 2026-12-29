@@ -5,7 +5,32 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from intellivue_mqtt import __version__
+
 _SAFE = re.compile(r"[^0-9a-z_]+")
+
+
+#: Icon by the start of a sensor's name; the first match wins.
+ICONS = (
+    ("heart_rate", "mdi:heart-pulse"),
+    ("pulse_rate", "mdi:heart-pulse"),
+    ("nbp_pulse_rate", "mdi:heart-pulse"),
+    ("respiration_rate", "mdi:lungs"),
+    ("spo2", "mdi:water-percent"),
+    ("nbp", "mdi:gauge"),
+    ("abp", "mdi:gauge"),
+    ("art", "mdi:gauge"),
+    ("etco2", "mdi:molecule-co2"),
+    ("insp_co2", "mdi:molecule-co2"),
+    ("alarm_state", "mdi:bell-cog"),
+    ("patient_alarms", "mdi:bell-alert"),
+    ("technical_alarms", "mdi:bell-cog-outline"),
+)
+
+
+def icon(label: str) -> str | None:
+    """Icon for a sensor; None leaves it to Home Assistant."""
+    return next((name for prefix, name in ICONS if label.startswith(prefix)), None)
 
 
 def sanitize_identifier(value: str) -> str:
@@ -28,6 +53,18 @@ def short_unit(unit: str | int | None) -> str | None:
     return unit.split(" (", 1)[0].strip() or None
 
 
+def numeric_metadata(unit: str | None) -> dict[str, Any]:
+    """Discovery fields for a reading: statistics, and unit conversion for °C.
+
+    Blood pressure gets no device class: with "pressure", Home Assistant may
+    convert mmHg to a unit for the weather, such as inHg.
+    """
+    metadata = {"state_class": "measurement"}
+    if unit == "°C":
+        metadata["device_class"] = "temperature"
+    return metadata
+
+
 def sensor_discovery_config(
     *,
     name: str,
@@ -37,8 +74,13 @@ def sensor_discovery_config(
     device_name: str,
     device_id: str,
     availability_topic: str | None = None,
+    attributes_topic: str | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Home Assistant sensor discovery payload for one sensor."""
+    """Home Assistant sensor discovery payload for one sensor.
+
+    ``metadata`` holds further fields, e.g. ``device_class`` or ``icon``.
+    """
     config: dict[str, Any] = {
         "name": name,
         "unique_id": unique_id,
@@ -50,7 +92,15 @@ def sensor_discovery_config(
             "manufacturer": "Philips",
             "model": "M3046A",
         },
+        "origin": {
+            "name": "intellivue-mqtt",
+            "sw_version": __version__,
+            "support_url": "https://github.com/its-only-a-model-ship-it/intellivue-mqtt",
+        },
+        **(metadata or {}),
     }
+    if attributes_topic:
+        config["json_attributes_topic"] = attributes_topic
     if availability_topic:
         config["availability_topic"] = availability_topic
         config["payload_available"] = "online"

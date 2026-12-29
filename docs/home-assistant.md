@@ -104,6 +104,26 @@ without a valid reading (e.g. a lead that came off) shows **unknown**. The
 device shows **unavailable** when the add-on stops or the monitor's connection
 is lost; a monitor which is switched off is noticed after about 130 s.
 
+### Attributes
+
+Readings have the attributes `status` (`valid`, or why there is no valid value,
+e.g. `unavailable`, `invalid`, `questionable`, `demo data`), `measuring`,
+`in_alarm`, `alarm_off`, `object_number` and `source` (the protocol's code). They
+also record long-term statistics.
+
+`patient_alarms` and `technical_alarms` have `count` and `alarms`, a list with
+`text`, `source`, `code`, `priority` (`low`, `medium`, `high`) and `state`
+(`active`, `latched`, `silenced`, …) of each alarm. Unlike the text, `source`,
+`code` and `priority` don't depend on the monitor's language, so use them in
+automations:
+
+```yaml
+{{ (state_attr('sensor.<patient alarms>', 'alarms') or [])
+   | selectattr('source', 'eq', 'NOM_TEMP') | list | count > 0 }}
+```
+
+Over MQTT the attributes are JSON on `<topic of the sensor>/attributes`.
+
 ## Troubleshooting
 
 | Log message | Cause | Fix |

@@ -1,4 +1,6 @@
 from intellivue_mqtt.discovery import (
+    icon,
+    numeric_metadata,
     sanitize_identifier,
     sensor_discovery_config,
     short_unit,
@@ -55,3 +57,11 @@ def test_sensor_discovery_config_with_availability() -> None:
     assert config["availability_topic"] == "intellivue/status"
     assert config["payload_available"] == "online"
     assert config["payload_not_available"] == "offline"
+
+
+def test_metadata() -> None:
+    assert numeric_metadata("°C") == {"state_class": "measurement", "device_class": "temperature"}
+    assert numeric_metadata("mmHg") == {"state_class": "measurement"}  # not the weather's
+    assert icon("heart_rate_33423") == "mdi:heart-pulse"
+    assert icon("nbp_pulse_rate_1") == "mdi:heart-pulse"
+    assert icon("foo") is None

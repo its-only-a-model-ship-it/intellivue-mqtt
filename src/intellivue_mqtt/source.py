@@ -38,6 +38,19 @@ ALARM_STATES = (
     ("AL_LATCHED", 0x2000, "latched"),
 )
 
+#: ``MeasurementState`` bits which make a value invalid, most telling one first.
+MEASUREMENT_PROBLEMS = (
+    (0x2000, "unavailable"),
+    (0x8000, "invalid"),
+    (0x4000, "questionable"),
+    (0x1000, "calibrating"),
+    (0x0800, "test data"),
+    (0x0400, "demo data"),
+)
+MEASUREMENT_ONGOING = 0x0020
+MEASUREMENT_IN_ALARM = 0x0002
+MEASUREMENT_ALARM_OFF = 0x0001
+
 #: The monitor's own character for the asterisks marking an alarm's priority.
 ALARM_ASTERISK = "\ue40d"
 
@@ -48,6 +61,26 @@ def alarm_state(value: str | int | None) -> str:
         if value == flag or (isinstance(value, int) and value & bit):
             return name
     return "on"
+
+
+def alarm_priority(alert_type: str | int | None) -> str:
+    """Priority from an ``AlertType`` such as ``MED_PRI_P_AL``."""
+    names = {"LOW": "low", "MED": "medium", "HI": "high"}
+    return names.get(str(alert_type).partition("_")[0], "unknown")
+
+
+def measurement_attributes(sample: dict[str, Any]) -> dict[str, Any]:
+    """What the monitor says about a value besides the value itself."""
+    bits = sample["measurement_state"]
+    problem = next((name for bit, name in MEASUREMENT_PROBLEMS if bits & bit), None)
+    return {
+        "object_number": sample["handle"],
+        "source": sample["scada_type"],
+        "status": problem or ("valid" if sample["valid"] else "no value"),
+        "measuring": bool(bits & MEASUREMENT_ONGOING),
+        "in_alarm": bool(bits & MEASUREMENT_IN_ALARM),
+        "alarm_off": bool(bits & MEASUREMENT_ALARM_OFF),
+    }
 
 
 def alarm_text(text: str) -> str:
@@ -188,6 +221,7 @@ class MonitorSource(IntellivueClient):
         scada = value.get("SCADAType")
         sample["label"] = scada_label(scada)
         sample["scada_type"] = scada
+        sample["attributes"] = measurement_attributes(sample)
         return sample
 
     def _parse_alarms(
@@ -197,7 +231,7 @@ class MonitorSource(IntellivueClient):
 
         intellipy yields a sample per active alarm, so the end of an alarm goes
         unnoticed. The record always lists all of them, and is sent about once
-        a second. ``patient`` and ``technical`` are lists of texts, or None if
+        a second. ``patient`` and ``technical`` list the alarms, or are None if
         the record doesn't have that list; ``state`` is the monitor's.
         """
         handle = observation.get("Handle")
@@ -207,15 +241,20 @@ class MonitorSource(IntellivueClient):
             log.debug("alarm record %s: %s", handle, attributes)
 
         present = (attributes or {}).get("AVAType", {})
-        active: dict[str, list[str]] = {"patient": [], "technical": []}
+        active: dict[str, list[dict[str, Any]]] = {"patient": [], "technical": []}
         for alarm in super()._parse_alarms(observation, timestamp):
             kind = alarm["label"].partition("_")[0]
             text = alarm_text(str(alarm["text"] or ""))
-            text = text or f"{alarm['source']} {alarm['code']}"
-            if alarm_state(alarm["state"]) == "latched":
-                # Its cause is gone, but nobody has confirmed it yet.
-                text += " (latched)"
-            active[kind].append(text)
+            state = alarm_state(alarm["state"])
+            active[kind].append(
+                {
+                    "text": text or f"{alarm['source']} {alarm['code']}",
+                    "source": alarm["source"],
+                    "code": alarm["code"],
+                    "priority": alarm_priority(alarm["alarm_type"]),
+                    "state": "active" if state == "on" else state,
+                }
+            )
 
         condition = (
             present.get("NOM_ATTR_DEV_AL_COND", {})
