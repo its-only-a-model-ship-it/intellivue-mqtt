@@ -9,7 +9,7 @@ in the background.
 For Home Assistant OS / Supervised, install it as an **add-on** from the `addon/`
 directory:
 
-1. Push this repository to GitHub and tag a release (`v0.2.0`) — the add-on
+1. Push this repository to GitHub and tag a release (`v0.2.1`) — the add-on
    Dockerfile installs the bridge from that git URL.
 2. In Home Assistant: **Settings → Apps → App Store → ⋮ → Repositories** (in
    2026.2+; older versions call it *Settings → Add-ons → Add-on Store*), add

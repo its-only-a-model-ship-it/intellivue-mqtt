@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-29)
 
 - Shorter names: a reading has the object number in its displayed name only if the
   monitor has several sensors of the same kind ("Temperature", not "Temperature
   33562"), and a device has the end of its MAC address only if several monitors are
   configured. Entity IDs and MQTT topics stay the same.
+- A dashboard for Home Assistant, with the alarms, current values and history of a
+  monitor: see "Dashboard" in the
+  [guide](https://github.com/its-only-a-model-ship-it/intellivue-mqtt/blob/main/docs/home-assistant.md#dashboard).
 
 ## 0.2.0 (2026-12-29)
 
