@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (2026-12-29)
+
+- The bridge notices when the monitor stops sending data and re-associates, so
+  switching the monitor off and back on is picked up without a restart.
+- A refused association (e.g. the monitor still holds the previous session after
+  an unclean shutdown) is logged as a warning, not an error with a traceback.
+
 ## 0.1.1 (2026-12-28)
 
 - The login for the Mosquitto add-on comes from Home Assistant: leave

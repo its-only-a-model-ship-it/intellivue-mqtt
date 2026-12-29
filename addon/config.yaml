@@ -1,5 +1,5 @@
 name: IntelliVue MQTT
-version: 0.1.1
+version: 0.1.2
 slug: intellivue-mqtt
 description: Bridge a Philips IntelliVue patient monitor (M3046A) to MQTT for Home Assistant.
 url: https://github.com/its-only-a-model-ship-it/intellivue-mqtt
