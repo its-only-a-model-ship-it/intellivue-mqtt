@@ -1,20 +1,25 @@
 # Names shown in Home Assistant. A translation is a copy of this file named
 # after its language; whatever it leaves out is shown in English.
+#
+# The terms are those of Philips:
+# - "M2, M3 and M4 Monitor M3046A, Instructions for Use", M3046-9201D, 04/02
+#   (software revision D)
+# - marked (*): "Data Export Interface Programming Guide", table of the labels
 
 [sensors]
-heart_rate = "Heart rate"
-respiration_rate = "Respiration rate"
-respiration_rate_co2 = "Respiration rate (CO₂)"
+heart_rate = "Heart Rate"
+respiration_rate = "Respiration Rate"
+respiration_rate_co2 = "Airway Respiration Rate (AwRR)"
 temperature = "Temperature"
-pulse_rate = "Pulse rate"
-pulse_rate_pleth = "Pulse rate (SpO₂)"
+pulse_rate = "Pulse Rate"
+pulse_rate_pleth = "Pulse Rate from Plethysmogram"  # (*)
 spo2 = "SpO₂"
-perfusion_index = "Perfusion index"
+perfusion_index = "Perfusion Indicator"  # (*)
 nbp = "NBP"
 nbp_systolic = "NBP systolic"
 nbp_diastolic = "NBP diastolic"
 nbp_mean = "NBP mean"
-nbp_pulse_rate = "Pulse rate (NBP)"
+nbp_pulse_rate = "Pulse from NBP"  # (*)
 art = "ART"
 art_systolic = "ART systolic"
 art_diastolic = "ART diastolic"
@@ -23,8 +28,8 @@ abp = "ABP"
 abp_systolic = "ABP systolic"
 abp_diastolic = "ABP diastolic"
 abp_mean = "ABP mean"
-etco2 = "End-tidal CO₂"
-insp_co2 = "Inspired CO₂"
-alarm_state = "Alarm state"
-patient_alarms = "Patient alarms"
-technical_alarms = "Technical alarms"
+etco2 = "EtCO₂"
+insp_co2 = "ImCO₂"
+alarm_state = "Alarm Status"
+patient_alarms = "Patient Alarms"
+technical_alarms = "Technical Alarms (INOPs)"

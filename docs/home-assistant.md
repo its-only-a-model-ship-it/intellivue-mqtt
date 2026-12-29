@@ -88,15 +88,15 @@ never sent to another broker.
 
 | Entity | Meaning | Unit |
 | --- | --- | --- |
-| `heart_rate_<n>` | Heart rate (ECG) | bpm |
-| `respiration_rate_<n>` | Respiration rate | rpm |
+| `heart_rate_<n>` | Heart Rate (ECG) | bpm |
+| `respiration_rate_<n>` | Respiration Rate | rpm |
 | `temperature_<n>` | Temperature | °C |
-| `nbp_systolic_<n>` / `nbp_diastolic_<n>` / `nbp_mean_<n>` | Non-invasive blood pressure | mmHg |
+| `nbp_systolic_<n>` / `nbp_diastolic_<n>` / `nbp_mean_<n>` | Non-invasive blood pressure (NBP) | mmHg |
 | `spo2_<n>` | SpO₂ saturation | % |
-| `pulse_rate_<n>` | Pulse rate (from SpO₂) | bpm |
-| `patient_alarms` | All active patient alarms, or `no alarms`; `suspended` / `inhibited` while the monitor withholds them. `(latched)`: the cause is gone, but the alarm wasn't confirmed at the monitor yet | |
-| `technical_alarms` | All active technical alarms (e.g. leads off), or `no alarms` | |
-| `alarm_state` | `on`, `suspended` (alarms switched off at the monitor), `inhibited`, `silenced` (alarms confirmed at the monitor) or `latched` | |
+| `pulse_rate_<n>` | Pulse Rate | bpm |
+| `patient_alarms` | All active patient alarms, or `no alarms`; `suspended` / `inhibited` while the monitor withholds them. `(latched)`: the cause is gone, but the alarm wasn't silenced at the monitor yet | |
+| `technical_alarms` | All active technical alarms, INOPs (e.g. leads off), or `no alarms` | |
+| `alarm_state` | `on`, `suspended` (key SUSPEND: patient alarms aren't shown, technical alarms are), `inhibited`, `silenced` (key SILENCE/RESET) or `latched` | |
 
 Any other signal the monitor reports appears under its own entity (unknown
 `SCADAType` codes are slugged automatically).

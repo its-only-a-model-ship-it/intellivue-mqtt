@@ -68,7 +68,8 @@ language = "en"
 | `file` | — | TOML file with your own names |
 
 Only the displayed names change. Topics, entity IDs and states are the same in
-every language, and the alarm texts are the monitor's own. Your file takes
+every language, and the alarm texts are the monitor's own. The terms are those of Philips'
+manuals; the language files name the sources. Your file takes
 precedence over the language and needs only the names to change. A name for a
 sensor's full label is used as it is; to others the object number is added:
 

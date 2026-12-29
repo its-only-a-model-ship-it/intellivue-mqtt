@@ -12,7 +12,7 @@
   being killed after 10 s.
 - Alarms appear in Home Assistant: `patient_alarms` and `technical_alarms` list
   all active alarms and clear when they end, `alarm_state` tells whether alarms
-  are switched off at the monitor. They replace the topic `alarm`, which held
+  are suspended or silenced at the monitor. They replace the topic `alarm`, which held
   one alarm only and was never cleared.
 - **Entities are renamed:** the name of every reading now ends with the monitor's
   object number, e.g. `temperature_33562`, so that two sensors of the same type
@@ -26,7 +26,8 @@
   the unit conversion of Home Assistant.
 - Entity IDs contain the end of the monitor's MAC address, so that monitors can
   be told apart, and the device can be named (`monitor_name`).
-- Sensor names in English or German (`language`), or your own (`names_file`).
+- Sensor names in English or German (`language`), with the terms of Philips'
+  manuals, or your own (`names_file`).
   Entity IDs don't depend on the names (Home Assistant 2025.10 or later).
 - Optional TLS for a broker on another machine: `mqtt_tls` and `mqtt_ca_cert`.
 - Invalid settings are reported with a clear message.

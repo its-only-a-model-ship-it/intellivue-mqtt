@@ -19,7 +19,7 @@ def test_language_is_complete(language: str) -> None:
 def test_names() -> None:
     assert Names().sensor("nbp_systolic", 33382) == "NBP systolic 33382"
     assert Names("de").sensor("temperature", 33562) == "Temperatur 33562"
-    assert Names("de").sensor("patient_alarms") == "Patientenalarme"
+    assert Names("de").sensor("patient_alarms") == "Physiologische Alarme"
     assert Names("de").sensor("scada_fedc", 7) == "Scada fedc 7"  # in no file
 
 

@@ -114,12 +114,12 @@ def test_bridge_publishes_alarms_and_their_end() -> None:
     assert attributes[1] == {"alarms": [], "count": 0}
 
     configs = {config["name"]: config for _, config in publisher.discoveries}
-    assert set(configs) == {"Alarm state", "Patient alarms", "Technical alarms"}
-    assert configs["Alarm state"]["device_class"] == "enum"
-    assert "suspended" in configs["Alarm state"]["options"]
-    assert "json_attributes_topic" not in configs["Alarm state"]
+    assert set(configs) == {"Alarm Status", "Patient Alarms", "Technical Alarms (INOPs)"}
+    assert configs["Alarm Status"]["device_class"] == "enum"
+    assert "suspended" in configs["Alarm Status"]["options"]
+    assert "json_attributes_topic" not in configs["Alarm Status"]
     topic = f"{prefix}patient_alarms/attributes"
-    assert configs["Patient alarms"]["json_attributes_topic"] == topic
+    assert configs["Patient Alarms"]["json_attributes_topic"] == topic
 
 
 def test_bridge_publishes_metadata() -> None:
@@ -181,7 +181,7 @@ def test_language_changes_the_name_only() -> None:
         publisher = FakePublisher()
         Bridge(publisher, names=Names(language)).run(FakeSource())
         configs.append(publisher.discoveries[0][1])
-    assert [config.pop("name") for config in configs] == ["Heart rate 33423", "Herzfrequenz 33423"]
+    assert [config.pop("name") for config in configs] == ["Heart Rate 33423", "Herzfrequenz 33423"]
     assert configs[0] == configs[1]
     assert configs[0]["default_entity_id"] == "sensor.philips_m3046a_0d348a_heart_rate_33423"
 
