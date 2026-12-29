@@ -21,9 +21,9 @@ compact portable monitor, ~2002, Agilent-era firmware, app SW Release D.12.00).
 - The wire format is the **Philips IntelliVue Data Export** protocol, an
   ISO/IEEE 11073-based, request/response protocol layered over UDP.
 - Flow: *association → MDS create → extended poll → periodic poll results*.
-  Numerics arrive on the monitor's slow poll period (tens of seconds on the
-  M3046A); waveforms can be hundreds of Hz. This bridge only forwards numerics
-  and alarms.
+  Numerics and alarms arrive about once a second (measured on the M3046A,
+  although it negotiates a slow minimum poll period); waveforms can be hundreds
+  of Hz. This bridge only forwards numerics and alarms.
 - LAN data export is disabled while the monitor is joined to a Philips
   Information Center / central station.
 
