@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -11,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+from intellivue_mqtt.names import languages
 
 RUN_SH = Path(__file__).parent.parent / "addon" / "run.sh"
 
@@ -151,3 +154,19 @@ def test_tls_from_supervisor(tmp_path: Path, supervisor: Supervisor) -> None:
     supervisor.service = {"host": "broker.example", "port": 8883, "ssl": True}
     env, _ = run(tmp_path, supervisor)
     assert env["INTELLIVUE_MQTT_TLS"] == "true"
+
+
+def test_names(tmp_path: Path, supervisor: Supervisor) -> None:
+    env, _ = run(tmp_path, supervisor)
+    assert (env["INTELLIVUE_NAMES_LANGUAGE"], env["INTELLIVUE_NAMES_FILE"]) == ("en", "")
+    env, _ = run(tmp_path, supervisor, language="de", names_file="names.toml")
+    assert env["INTELLIVUE_NAMES_LANGUAGE"] == "de"
+    assert env["INTELLIVUE_NAMES_FILE"] == "/config/names.toml"
+
+
+def test_languages_of_the_addon() -> None:
+    """The add-on offers exactly the languages which come with the bridge."""
+    config = (RUN_SH.parent / "config.yaml").read_text()
+    match = re.search(r"language: list\((.*)\)", config)
+    assert match is not None
+    assert sorted(match[1].split("|")) == languages()

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from intellivue_mqtt.names import DEFAULT_LANGUAGE, Names
 from intellivue_mqtt.source import DEFAULT_DATA_PORT
 
 ENV_PREFIX = "INTELLIVUE_"
@@ -43,9 +44,16 @@ class MonitorConfig:
 
 
 @dataclass(frozen=True)
+class NamesConfig:
+    language: str = DEFAULT_LANGUAGE
+    file: str | None = None  # the user's own names
+
+
+@dataclass(frozen=True)
 class Config:
     mqtt: MqttConfig
     monitor: MonitorConfig
+    names: NamesConfig = NamesConfig()
 
 
 def _env(section: str, key: str) -> str | None:
@@ -96,6 +104,7 @@ def load_config(path: str | Path | None = None) -> Config:
 
     mqtt_raw = raw.get("mqtt", {})
     monitor_raw = raw.get("monitor", {})
+    names_raw = raw.get("names", {})
 
     mqtt = MqttConfig(
         host=_opt_str(_pick(_env("mqtt", "host"), mqtt_raw.get("host"), "")) or "",
@@ -131,7 +140,14 @@ def load_config(path: str | Path | None = None) -> Config:
         ),
     )
 
-    return Config(mqtt=mqtt, monitor=monitor)
+    names = NamesConfig(
+        language=_str(
+            _pick(_env("names", "language"), names_raw.get("language"), DEFAULT_LANGUAGE)
+        ),
+        file=_opt_str(_pick(_env("names", "file"), names_raw.get("file"), None)),
+    )
+
+    return Config(mqtt=mqtt, monitor=monitor, names=names)
 
 
 def validate(cfg: Config) -> None:
@@ -143,6 +159,10 @@ def validate(cfg: Config) -> None:
     ):
         if not 1 <= port <= 65535:
             raise ValueError(f"{name} must be between 1 and 65535, not {port}")
+    try:
+        Names(cfg.names.language, cfg.names.file)
+    except (OSError, ValueError) as err:
+        raise ValueError(f"names: {err}") from err
     if cfg.mqtt.ca_cert:
         if not cfg.mqtt.tls:
             raise ValueError("mqtt.ca_cert is set, but mqtt.tls is off")

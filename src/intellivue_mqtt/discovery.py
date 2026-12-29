@@ -38,6 +38,10 @@ def sanitize_identifier(value: str) -> str:
     return _SAFE.sub("", value.lower()) or "unknown"
 
 
+def _slug(text: str) -> str:
+    return re.sub(r"[^0-9a-z]+", "_", text.lower()).strip("_")
+
+
 def state_topic(device_id: str, label: str) -> str:
     """MQTT topic a numeric value is published to."""
     return f"intellivue/{sanitize_identifier(device_id)}/{label}"
@@ -69,6 +73,7 @@ def sensor_discovery_config(
     *,
     name: str,
     unique_id: str,
+    label: str,
     state_topic: str,
     unit: str | None,
     device_name: str,
@@ -84,6 +89,8 @@ def sensor_discovery_config(
     config: dict[str, Any] = {
         "name": name,
         "unique_id": unique_id,
+        # Home Assistant would derive it from the name, which is translated.
+        "default_entity_id": f"sensor.{_slug(device_name)}_{_slug(label)}",
         "state_topic": state_topic,
         "unit_of_measurement": unit,
         "device": {

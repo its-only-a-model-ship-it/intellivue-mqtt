@@ -30,6 +30,7 @@ def test_sensor_discovery_config() -> None:
     config = sensor_discovery_config(
         name="Heart Rate",
         unique_id="0009fb0d348a_heart_rate",
+        label="heart_rate",
         state_topic="intellivue/0009fb0d348a/heart_rate",
         unit="bpm",
         device_name="Philips M3046A",
@@ -48,6 +49,7 @@ def test_sensor_discovery_config_with_availability() -> None:
     config = sensor_discovery_config(
         name="Heart Rate",
         unique_id="id",
+        label="heart_rate",
         state_topic="topic",
         unit="bpm",
         device_name="Philips M3046A",

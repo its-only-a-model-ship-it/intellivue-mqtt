@@ -53,6 +53,8 @@ monitor ──UDP 24105──▶ intellivue-mqtt ──MQTT──▶ Home Assist
 | `discovery_prefix` | `homeassistant` | Leave as-is unless you changed it in HA. |
 | `monitor_host` | `192.168.60.20` | Monitor IP for **direct-connect** (required when the monitor is on a different subnet). Leave empty to auto-discover via UDP broadcast (only works on the monitor's own subnet). |
 | `monitor_port` | `24105` | Monitor data port (Philips default). |
+| `language` | `de` | Language of the sensor names: `en` or `de`. |
+| `names_file` | `names.toml` | Your own sensor names or another language, see [Configuration](configuration.md#names). |
 | `log_level` | `info` | `debug` for verbose logs. |
 
 ### For the Mosquitto add-on specifically
@@ -104,6 +106,10 @@ without a valid reading (e.g. a lead that came off) shows **unknown**. The
 device shows **unavailable** when the add-on stops or the monitor's connection
 is lost; a monitor which is switched off is noticed after about 130 s.
 
+Entity IDs are made of the device and the names above, e.g.
+`sensor.philips_m3046a_temperature_33562`. They stay the same in every language
+(`language`) and with your own names (`names_file`).
+
 ### Attributes
 
 Readings have the attributes `status` (`valid`, or why there is no valid value,
@@ -118,7 +124,7 @@ also record long-term statistics.
 automations:
 
 ```yaml
-{{ (state_attr('sensor.<patient alarms>', 'alarms') or [])
+{{ (state_attr('sensor.philips_m3046a_patient_alarms', 'alarms') or [])
    | selectattr('source', 'eq', 'NOM_TEMP') | list | count > 0 }}
 ```
 

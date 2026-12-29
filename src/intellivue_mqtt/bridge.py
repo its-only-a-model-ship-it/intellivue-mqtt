@@ -14,6 +14,7 @@ from intellivue_mqtt.discovery import (
     short_unit,
     state_topic,
 )
+from intellivue_mqtt.names import Names
 
 #: Home Assistant's MQTT sensor resets to "unknown" on this payload. An empty
 #: payload would be ignored, leaving the last valid reading on display.
@@ -49,10 +50,12 @@ class Bridge:
         *,
         device_name: str = "Philips M3046A",
         availability_topic: str = "intellivue/status",
+        names: Names | None = None,
     ) -> None:
         self._publisher = publisher
         self._device_name = device_name
         self._availability_topic = availability_topic
+        self._names = names or Names()
 
     def run(self, source: Source, duration: float | None = None) -> None:
         device_id = self._device_id(source)
@@ -93,7 +96,8 @@ class Bridge:
         unit = short_unit(sample.get("unit"))
         metadata = numeric_metadata(unit)
         attributes = sample.get("attributes")
-        self._publish(label, payload, metadata, attributes, unit, device_id, slug, discovered)
+        name = self._names.sensor(plain, sample["handle"])
+        self._publish(label, name, payload, metadata, attributes, unit, device_id, slug, discovered)
 
     def _handle_alarms(
         self,
@@ -105,7 +109,9 @@ class Bridge:
         state = sample["state"]
         if state is not None:
             metadata = {"device_class": "enum", "options": ALARM_STATE_OPTIONS}
-            self._publish("alarm_state", state, metadata, None, None, device_id, slug, discovered)
+            label = "alarm_state"
+            name = self._names.sensor(label)
+            self._publish(label, name, state, metadata, None, None, device_id, slug, discovered)
         for kind in ("patient", "technical"):
             alarms = sample[kind]
             if alarms is None:
@@ -122,13 +128,14 @@ class Bridge:
             else:
                 payload = "no alarms"
             attributes = {"alarms": alarms, "count": len(alarms)}
-            self._publish(
-                f"{kind}_alarms", payload, {}, attributes, None, device_id, slug, discovered
-            )
+            label = f"{kind}_alarms"
+            name = self._names.sensor(label)
+            self._publish(label, name, payload, {}, attributes, None, device_id, slug, discovered)
 
     def _publish(
         self,
         label: str,
+        name: str,
         payload: str,
         metadata: dict[str, Any],
         attributes: dict[str, Any] | None,
@@ -142,13 +149,14 @@ class Bridge:
         attributes_topic = f"{topic}/attributes"
         if label not in discovered:
             discovered.add(label)
-            if (name := icon(label)) is not None:
-                metadata = metadata | {"icon": name}
+            if (icon_name := icon(label)) is not None:
+                metadata = metadata | {"icon": icon_name}
             self._publisher.publish_discovery(
                 f"intellivue_{slug}_{label}",
                 sensor_discovery_config(
-                    name=label.replace("_", " ").title(),
+                    name=name,
                     unique_id=f"{slug}_{label}",
+                    label=label,
                     state_topic=topic,
                     unit=unit,
                     device_name=self._device_name,

@@ -16,6 +16,7 @@ from intellipy.client import AssociationError
 from intellivue_mqtt.bridge import Bridge
 from intellivue_mqtt.config import Config, load_config, validate
 from intellivue_mqtt.mqtt import MqttPublisher
+from intellivue_mqtt.names import Names, languages
 from intellivue_mqtt.source import MonitorSource
 
 log = logging.getLogger("intellivue_mqtt")
@@ -39,6 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--monitor-host")
     parser.add_argument("--monitor-port", type=int)
     parser.add_argument("--timeout", type=float)
+    parser.add_argument("--language", help=f"of the sensor names: {', '.join(languages())}")
+    parser.add_argument("--names-file", help="TOML file with your own sensor names")
     parser.add_argument("--duration", type=float, help="run for N seconds (default: forever)")
     parser.add_argument("--log-level", default=None, help="debug|info|warning|error")
     return parser
@@ -71,7 +74,12 @@ def _apply_cli_overrides(cfg: Config, args: argparse.Namespace) -> Config:
         monitor = replace(monitor, port=args.monitor_port)
     if args.timeout is not None:
         monitor = replace(monitor, timeout=args.timeout)
-    return Config(mqtt=mqtt, monitor=monitor)
+    names = cfg.names
+    if args.language is not None:
+        names = replace(names, language=args.language)
+    if args.names_file is not None:
+        names = replace(names, file=args.names_file)
+    return Config(mqtt=mqtt, monitor=monitor, names=names)
 
 
 def _terminate(signum: int, frame: FrameType | None) -> None:
@@ -97,7 +105,11 @@ def serve(cfg: Config, duration: float | None) -> int:
     )
     try:
         publisher.connect()
-        bridge = Bridge(publisher, availability_topic=cfg.mqtt.availability_topic)
+        bridge = Bridge(
+            publisher,
+            availability_topic=cfg.mqtt.availability_topic,
+            names=Names(cfg.names.language, cfg.names.file),
+        )
         while True:
             _run_session(cfg, publisher, bridge, duration)
             if duration is not None:

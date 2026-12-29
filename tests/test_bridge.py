@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from intellivue_mqtt.bridge import Bridge
+from intellivue_mqtt.names import Names
 
 
 class FakePublisher:
@@ -113,12 +114,12 @@ def test_bridge_publishes_alarms_and_their_end() -> None:
     assert attributes[1] == {"alarms": [], "count": 0}
 
     configs = {config["name"]: config for _, config in publisher.discoveries}
-    assert set(configs) == {"Alarm State", "Patient Alarms", "Technical Alarms"}
-    assert configs["Alarm State"]["device_class"] == "enum"
-    assert "suspended" in configs["Alarm State"]["options"]
-    assert "json_attributes_topic" not in configs["Alarm State"]
+    assert set(configs) == {"Alarm state", "Patient alarms", "Technical alarms"}
+    assert configs["Alarm state"]["device_class"] == "enum"
+    assert "suspended" in configs["Alarm state"]["options"]
+    assert "json_attributes_topic" not in configs["Alarm state"]
     topic = f"{prefix}patient_alarms/attributes"
-    assert configs["Patient Alarms"]["json_attributes_topic"] == topic
+    assert configs["Patient alarms"]["json_attributes_topic"] == topic
 
 
 def test_bridge_publishes_metadata() -> None:
@@ -172,3 +173,14 @@ def test_bridge_keeps_sensors_of_the_same_type_apart() -> None:
     ]
     # The entity of 0.1.5, which had no handle in its name, goes away.
     assert set(publisher.removed) == {"intellivue_0009fb0d348a_temperature"}
+
+
+def test_language_changes_the_name_only() -> None:
+    configs = []
+    for language in ("en", "de"):
+        publisher = FakePublisher()
+        Bridge(publisher, names=Names(language)).run(FakeSource())
+        configs.append(publisher.discoveries[0][1])
+    assert [config.pop("name") for config in configs] == ["Heart rate 33423", "Herzfrequenz 33423"]
+    assert configs[0] == configs[1]
+    assert configs[0]["default_entity_id"] == "sensor.philips_m3046a_heart_rate_33423"

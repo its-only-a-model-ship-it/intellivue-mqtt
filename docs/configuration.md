@@ -28,6 +28,10 @@ bind_host = "0.0.0.0"
 bind_port = 24005
 timeout = 25.0
 reconnect_delay = 5.0
+
+[names]
+language = "en"
+# file = "/etc/intellivue-mqtt/names.toml"
 ```
 
 ### `[mqtt]`
@@ -54,9 +58,32 @@ reconnect_delay = 5.0
 | `timeout` | `25.0` | Seconds any single read may block |
 | `reconnect_delay` | `5.0` | Seconds to wait before reconnecting after a drop |
 
+### `[names]`
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `language` | `en` | Language of the sensor names: `en` or `de` |
+| `file` | — | TOML file with your own names |
+
+Only the displayed names change. Topics, entity IDs and states are the same in
+every language, and the alarm texts are the monitor's own. Your file takes
+precedence over the language and needs only the names to change. A name for a
+sensor's full label is used as it is; to others the object number is added:
+
+```toml
+[sensors]
+temperature_33562 = "Skin temperature"
+heart_rate = "Pulse"                    # shown as "Pulse 33423"
+```
+
+For a new language, copy
+[`en.toml`](../src/intellivue_mqtt/locales/en.toml) and translate the names. Use
+the copy as `file`, or contribute it: put it into `src/intellivue_mqtt/locales/`
+and add the language to `addon/config.yaml`.
+
 ## Environment variables
 
-Every `[mqtt]` and `[monitor]` key has a matching variable, uppercased and
+Every `[mqtt]`, `[monitor]` and `[names]` key has a matching variable, uppercased and
 prefixed with `INTELLIVUE_`:
 
 - `INTELLIVUE_MQTT_HOST`, `INTELLIVUE_MQTT_PORT`, `INTELLIVUE_MQTT_USERNAME`,
@@ -66,6 +93,7 @@ prefixed with `INTELLIVUE_`:
 - `INTELLIVUE_MONITOR_HOST`, `INTELLIVUE_MONITOR_PORT`, `INTELLIVUE_MONITOR_BIND_HOST`,
   `INTELLIVUE_MONITOR_BIND_PORT`, `INTELLIVUE_MONITOR_TIMEOUT`,
   `INTELLIVUE_MONITOR_RECONNECT_DELAY`
+- `INTELLIVUE_NAMES_LANGUAGE`, `INTELLIVUE_NAMES_FILE`
 - `INTELLIVUE_LOG_LEVEL` (default `INFO`)
 
 Environment variables are useful in containers (see

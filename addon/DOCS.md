@@ -31,6 +31,16 @@ M4) to **MQTT** for Home Assistant. Sensors appear automatically as a single
 - **`discovery_prefix`** — HA MQTT discovery prefix (default `homeassistant`).
 - **`monitor_host`** — monitor IP for direct-connect (empty = broadcast discovery).
 - **`monitor_port`** — monitor data port (default `24105`).
+- **`language`** — language of the sensor names, `en` or `de`. Entity IDs and
+  states don't change with it; the alarm texts are the monitor's own.
+- **`names_file`** — your own sensor names, e.g. `names.toml` in the add-on's
+  configuration folder (`/addon_configs/…_intellivue-mqtt/`):
+
+  ```toml
+  [sensors]
+  temperature_33562 = "Skin temperature"
+  ```
+
 - **`log_level`** — `debug`, `info`, `warning`, or `error`.
 
 The add-on uses **host networking** so it can bind UDP and reach the monitor.

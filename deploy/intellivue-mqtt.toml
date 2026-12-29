@@ -21,3 +21,7 @@ bind_host = "0.0.0.0"
 bind_port = 24005
 timeout = 25.0
 reconnect_delay = 5.0
+
+[names]
+language = "en"                # of the sensor names: en or de
+# file = "/etc/intellivue-mqtt/names.toml"  # your own names

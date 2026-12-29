@@ -14,11 +14,14 @@ services:
 map:
   - type: ssl
     read_only: true
+  - type: addon_config
+    read_only: true
 options:
   mqtt_port: 1883
   discovery_prefix: homeassistant
   monitor_host: ""
   monitor_port: 24105
+  language: en
   log_level: info
 schema:
   mqtt_host: str?
@@ -30,4 +33,6 @@ schema:
   discovery_prefix: str
   monitor_host: str
   monitor_port: port
+  language: list(en|de)
+  names_file: str?
   log_level: list(debug|info|warning|error)
