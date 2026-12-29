@@ -129,27 +129,29 @@ class MonitorWorker:
 def serve(cfg: Config, duration: float | None = None) -> int:
     """Serve all monitors until interrupted, or each one for ``duration`` s."""
     stop = threading.Event()
-    threads = [
-        threading.Thread(
-            target=MonitorWorker(cfg, monitor, stop).run,
-            args=(duration,),
-            name=monitor.label,
-            daemon=True,
-        )
-        for monitor in cfg.monitors
-    ]
+    # Not Thread.join(): up to Python 3.12, a KeyboardInterrupt in it marks the
+    # running thread as finished, and the program would exit without waiting.
+    finished = [threading.Event() for _ in cfg.monitors]
+
+    def work(monitor: MonitorConfig, done: threading.Event) -> None:
+        try:
+            MonitorWorker(cfg, monitor, stop).run(duration)
+        finally:
+            done.set()
+
+    started: list[threading.Event] = []
     try:
-        for thread in threads:
-            thread.start()
-        while any(thread.is_alive() for thread in threads):
-            # In steps: signals are handled in this thread, between them.
-            for thread in threads:
-                thread.join(0.5)
+        for monitor, done in zip(cfg.monitors, finished, strict=True):
+            threading.Thread(
+                target=work, args=(monitor, done), name=monitor.label, daemon=True
+            ).start()
+            started.append(done)
+        for done in started:
+            done.wait()
     except KeyboardInterrupt:
         log.info("interrupted")
         stop.set()
         deadline = time.monotonic() + STOP_TIMEOUT
-        for thread in threads:
-            if thread.ident is not None:
-                thread.join(max(0.0, deadline - time.monotonic()))
+        for done in started:
+            done.wait(max(0.0, deadline - time.monotonic()))
     return 0
